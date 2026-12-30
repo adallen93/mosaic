@@ -63,11 +63,9 @@ export function tasksInStage(store: MosaicStore, stage: TaskStage, today: string
   return store.tasks.filter(t => taskStage(t, today) === stage);
 }
 
-/** Today's list: open tasks for today plus everything done today. Checking off doesn't reorder it. */
+/** Today's list, in saved order: open tasks for today plus everything done today. */
 export function todayTasks(store: MosaicStore, today: string): Task[] {
-  return store.tasks
-    .filter(t => taskStage(t, today) === 'today' || t.doneDate === today)
-    .sort((a, b) => Number(b.priority ?? false) - Number(a.priority ?? false) || a.createdAt.localeCompare(b.createdAt));
+  return store.tasks.filter(t => taskStage(t, today) === 'today' || t.doneDate === today);
 }
 
 export function parkedTasks(store: MosaicStore, week: string, today: string): Task[] {

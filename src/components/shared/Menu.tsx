@@ -240,10 +240,10 @@ export function ChoiceField({ detail }: { detail: Detail }) {
 }
 
 /** The optional extras of a form, behind one button. Each row opens its choices. */
-export function DetailsMenu({ details, children }: { details: Detail[]; children?: (close: () => void) => React.ReactNode }) {
+export function DetailsMenu({ details, icon = <Dots />, children }: { details: Detail[]; icon?: React.ReactNode; children?: (close: () => void) => React.ReactNode }) {
   const chosen = details.some(d => d.value);
   return (
-    <Menu label="More options" className={`pill !px-2.5 ${chosen ? '!border-stone-400 !text-stone-100' : ''}`} button={<Dots />}>
+    <Menu label="More options" className={`pill !px-2.5 ${chosen ? '!border-stone-400 !text-stone-100' : ''}`} button={icon}>
       {close => <DetailPages details={details} close={close}>{children?.(close)}</DetailPages>}
     </Menu>
   );
@@ -258,6 +258,14 @@ function DetailPages({ details, close, children }: { details: Detail[]; close: (
       {details.map(d => <MenuRow key={d.label} label={d.label} sub={d.value} more onClick={() => setPage(d.label)} />)}
       {children}
     </MenuPage>
+  );
+}
+
+export function Plus() {
+  return (
+    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+      <path strokeLinecap="round" strokeWidth={2.5} d="M12 5v14M5 12h14" />
+    </svg>
   );
 }
 

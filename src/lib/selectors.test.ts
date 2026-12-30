@@ -76,6 +76,26 @@ describe('daily actions', () => {
     expect(ids(sel.todayTasks(s, TODAY))).toEqual(['faded', 'parked']);
     expect(sel.tasksInStage(s, 'faded', TODAY)).toEqual([]);
   });
+  it('keeps the order tasks and goals are dragged into, leaving other lists alone', () => {
+    const s = store({
+      goals: [goal('g1'), goal('other', { period: '2026-12-20' }), goal('g2')],
+      tasks: [task('a', { date: TODAY }), task('p', { parkedWeek: '2026-12-27' }), task('b', { date: TODAY }), task('c', { date: TODAY })],
+    });
+    a.reorderTasks(s, ['c', 'a', 'gone', 'b']);
+    expect(ids(s.tasks)).toEqual(['c', 'p', 'a', 'b']);
+    expect(ids(sel.todayTasks(s, TODAY))).toEqual(['c', 'a', 'b']);
+    a.reorderGoals(s, ['g2', 'g1']);
+    expect(s.goals.map(g => g.id)).toEqual(['g2', 'other', 'g1']);
+  });
+  it('starts a new priority at the top, then lets it be moved', () => {
+    const s = store({ tasks: [task('a', { date: TODAY }), task('b', { date: TODAY })] });
+    a.planTask(s, { title: 'new', areaId: 'work', priority: true }, TODAY, 'new');
+    a.editTask(s, 'b', { priority: true });
+    expect(ids(sel.todayTasks(s, TODAY))).toEqual(['b', 'new', 'a']);
+    a.reorderTasks(s, ['a', 'b', 'new']);
+    a.editTask(s, 'b', { title: 'renamed', priority: true });
+    expect(ids(sel.todayTasks(s, TODAY))).toEqual(['a', 'b', 'new']);
+  });
   it('takes a pulled item out of the parking lot', () => {
     const s = store({ tasks: [task('p', { parkedWeek: '2026-12-27' })] });
     a.moveToDay(s, 'p', TODAY);

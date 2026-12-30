@@ -3,13 +3,14 @@ import type { Goal } from '../../types';
 import { useDefaultArea, useMosaic } from '../../hooks/useMosaicStore';
 import type { PlanOption } from '../../lib/planning';
 import { openGoalsBefore, previousPeriod } from '../../lib/planning';
-import { bringAlong, parkTask, reparkTask, setReflection } from '../../lib/actions';
+import { bringAlong, parkTask, reorderTasks, reparkTask, setReflection } from '../../lib/actions';
 import { areaBalance, areaOf, goalsFor, parkedTasks } from '../../lib/selectors';
 import { formatMonthYear, formatPeriod, formatWeek, levelOf, monthName, monthsOfPeriod, periodOf, weekEnd } from '../../lib/dateUtils';
 import { areaDetail } from '../../lib/choices';
 import { Dot } from '../shared/Controls';
 import { ChoiceMenu } from '../shared/Menu';
 import { GoalForm } from '../shared/GoalForm';
+import { Sortable } from '../shared/Sortable';
 import { TaskRow } from '../shared/TaskRow';
 import { TaskEditor } from '../shared/TaskEditor';
 import { AreaBalance } from '../lookback/AreaBalance';
@@ -221,9 +222,9 @@ function ParkingStep({ week, current }: { week: string; current: boolean }) {
           </div>
         </form>
         {parked.length > 0 && (
-          <div className="divide-y divide-stone-800 -mx-4" role="group" aria-label="Parked">
-            {parked.map(t => <TaskRow key={t.id} task={t} onOpen={() => setEditing(t.id)} />)}
-          </div>
+          <Sortable items={parked} onReorder={ids => update(s => reorderTasks(s, ids))} label="Parked" className="divide-y divide-stone-800 -mx-4">
+            {(t, handle) => <TaskRow task={t} onOpen={() => setEditing(t.id)}>{handle}</TaskRow>}
+          </Sortable>
         )}
       </div>
       {earlier.length > 0 && (

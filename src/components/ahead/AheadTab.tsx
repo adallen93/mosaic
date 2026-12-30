@@ -46,7 +46,7 @@ function Goals() {
         <button type="button" className="btn-quiet" aria-expanded={adding} onClick={() => setAdding(a => !a)}>{adding ? 'Close' : 'Add'}</button>
       </div>
       {goals.length === 0 && !adding && <p className="text-sm text-stone-400">Nothing here yet. Add a goal whenever you feel like it.</p>}
-      <GoalList goals={[...goals].sort((a, b) => Number(a.status === 'retired') - Number(b.status === 'retired'))} />
+      <GoalList goals={goals} />
       {adding && <GoalForm key={period} period={period} placeholder={levelOf(period) === 'year' ? `A goal for ${period}` : `A goal for this ${levelOf(period)}`} />}
     </section>
   );

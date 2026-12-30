@@ -38,7 +38,28 @@ function linkFields(
   return link;
 }
 
+/** The order records are saved in is the order lists show. These ids trade places among themselves; the rest stay put. */
+function reorder<T extends { id: string }>(records: T[], ids: string[]): T[] {
+  const moving = ids.flatMap(id => records.find(r => r.id === id) ?? []);
+  const slots = new Set(moving);
+  let next = 0;
+  return records.map(r => (slots.has(r) ? moving[next++] : r));
+}
+
+export function reorderTasks(store: MosaicStore, ids: string[]): void {
+  store.tasks = reorder(store.tasks, ids);
+}
+
+export function reorderGoals(store: MosaicStore, ids: string[]): void {
+  store.goals = reorder(store.goals, ids);
+}
+
 // ---- Tasks ----
+
+/** A new priority starts at the top of its list. It can be dragged from there. */
+function toTop(store: MosaicStore, task: Task): void {
+  store.tasks = [task, ...store.tasks.filter(t => t !== task)];
+}
 
 export type TaskDraft = Pick<Task, 'title' | 'areaId' | 'parentId' | 'priority' | 'estimateMin'>;
 
@@ -49,6 +70,7 @@ export function addTask(store: MosaicStore, draft: TaskDraft, when: Partial<Task
   if (draft.estimateMin) task.estimateMin = draft.estimateMin;
   task.areaId = resolveAreaId(store, task);
   store.tasks.push(Object.assign(task, when));
+  if (task.priority) toTop(store, task);
   store.lastAreaId = task.areaId;
 }
 
@@ -70,6 +92,7 @@ export type TaskFields = Partial<Pick<Task, 'title' | 'areaId' | 'parentId' | 'p
 export function editTask(store: MosaicStore, id: string, fields: TaskFields): void {
   const task = store.tasks.find(t => t.id === id);
   if (!task) return;
+  if (fields.priority && !task.priority) toTop(store, task);
   const { areaId, parentId, ...rest } = fields;
   const link = 'areaId' in fields || 'parentId' in fields ? linkFields(store, task, { ...('areaId' in fields && { areaId }), ...('parentId' in fields && { parentId }) }) : {};
   patch(task, { ...rest, ...link });

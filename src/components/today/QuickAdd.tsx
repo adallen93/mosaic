@@ -4,7 +4,7 @@ import { logTask, newId, planTask } from '../../lib/actions';
 import { resolveAreaId, taskParentOptions } from '../../lib/selectors';
 import { weekStart } from '../../lib/dateUtils';
 import { areaDetail, goalDetail, minutesDetail } from '../../lib/choices';
-import { ChoiceMenu, DetailsMenu, DetailsSummary, MenuRow } from '../shared/Menu';
+import { ChoiceMenu, DetailsMenu, DetailsSummary, MenuRow, Plus } from '../shared/Menu';
 
 export function QuickAdd({ onLogged }: { onLogged: (id: string) => void }) {
   const { store, today, update } = useMosaic();
@@ -51,7 +51,7 @@ export function QuickAdd({ onLogged }: { onLogged: (id: string) => void }) {
       <DetailsSummary parts={[priority && '★ Priority', estimate.value && `about ${estimate.value}`, weekly.value && `Part of ${weekly.value}`]} />
       <div className="flex items-center gap-2">
         <ChoiceMenu detail={areaDetail(store, areaId, id => { setPicked(id); if (id !== areaId) setParentId(undefined); })} />
-        <DetailsMenu details={goals.length > 0 ? [estimate, weekly] : [estimate]}>
+        <DetailsMenu icon={<Plus />} details={goals.length > 0 ? [estimate, weekly] : [estimate]}>
           {close => <MenuRow label="★ Priority" on={priority} onClick={() => { setPriority(p => !p); close(); }} />}
         </DetailsMenu>
         <button type="button" className="btn btn-plain !px-3 ml-auto whitespace-nowrap" onClick={() => add(true)}>Did it</button>

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import type { Task } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
-import { editTask, letGo, moveToDay } from '../../lib/actions';
+import { editTask, letGo, moveToDay, reorderGoals, reorderTasks } from '../../lib/actions';
 import { areaOf, goalProgress, goalsFor, parkedTasks, tasksInStage, todayTasks } from '../../lib/selectors';
 import { formatLongDate, weekStart } from '../../lib/dateUtils';
 import { Dot } from '../shared/Controls';
+import { Sortable } from '../shared/Sortable';
 import { TaskRow } from '../shared/TaskRow';
 import { TaskEditor } from '../shared/TaskEditor';
 import { GoalEditor } from '../shared/GoalEditor';
@@ -32,6 +33,8 @@ export function TodayTab() {
   const taskToEdit = store.tasks.find(t => t.id === editingTask);
   const goalToEdit = store.goals.find(g => g.id === editingGoal);
 
+  const saveOrder = (ids: string[]) => update(s => reorderTasks(s, ids));
+
   function toggle(task: Task) {
     update(s => editTask(s, task.id, { doneDate: task.doneDate ? undefined : today }));
     setLoggedId(task.doneDate ? null : task.id);
@@ -48,28 +51,29 @@ export function TodayTab() {
         {tasks.length === 0 ? (
           <p className="text-sm text-stone-400 p-4">A clear day. Add something, or just log what you do.</p>
         ) : (
-          <div className="divide-y divide-stone-800">
-            {tasks.map(t => (
-              <div key={t.id}>
-                <TaskRow task={t} onToggle={() => toggle(t)} onOpen={() => setEditingTask(t.id)} />
+          <Sortable items={tasks} onReorder={saveOrder} className="divide-y divide-stone-800">
+            {(t, handle) => (
+              <>
+                <TaskRow task={t} onToggle={() => toggle(t)} onOpen={() => setEditingTask(t.id)}>{handle}</TaskRow>
                 {t === logged && <AfterLogRow task={t} onClose={() => setLoggedId(null)} />}
-              </div>
-            ))}
-          </div>
+              </>
+            )}
+          </Sortable>
         )}
       </section>
 
       {around.length > 0 && (
         <section className="card !p-0 overflow-hidden" aria-label="Still around">
           <p className="section-label px-4 pt-3 pb-1">Still around</p>
-          <div className="divide-y divide-stone-800">
-            {around.map(t => (
-              <TaskRow key={t.id} task={t} onToggle={() => toggle(t)} onOpen={() => setEditingTask(t.id)}>
+          <Sortable items={around} onReorder={saveOrder} className="divide-y divide-stone-800">
+            {(t, handle) => (
+              <TaskRow task={t} onToggle={() => toggle(t)} onOpen={() => setEditingTask(t.id)}>
                 <button type="button" className="btn-quiet !text-xs whitespace-nowrap" onClick={() => update(s => moveToDay(s, t.id, today))}>Do today</button>
                 <button type="button" className="btn-quiet !text-xs whitespace-nowrap" onClick={() => update(s => letGo(s, t.id))}>Let go</button>
+                {handle}
               </TaskRow>
-            ))}
-          </div>
+            )}
+          </Sortable>
         </section>
       )}
 
@@ -80,34 +84,41 @@ export function TodayTab() {
             <span className="text-xs text-stone-400">{parkingOpen ? 'Hide' : 'Show'}</span>
           </button>
           {parkingOpen && (
-            <div className="divide-y divide-stone-800 border-t border-stone-800">
-              {parked.map(t => (
-                <TaskRow key={t.id} task={t} onOpen={() => update(s => moveToDay(s, t.id, today))}>
+            <Sortable items={parked} onReorder={saveOrder} className="divide-y divide-stone-800 border-t border-stone-800">
+              {(t, handle) => (
+                <TaskRow task={t} onOpen={() => update(s => moveToDay(s, t.id, today))}>
                   <button type="button" className="btn-quiet !text-xs whitespace-nowrap" onClick={() => update(s => moveToDay(s, t.id, today))}>Do today</button>
+                  {handle}
                 </TaskRow>
-              ))}
-            </div>
+              )}
+            </Sortable>
           )}
         </section>
       )}
 
       {goals.length > 0 && (
-        <div aria-label="This week's goals" role="group">
-          <p className="section-label px-1 mb-2">This week's goals</p>
-          <div className="flex flex-wrap gap-1.5">
-          {goals.map(g => {
-            const p = goalProgress(store, g, today);
-            return (
-              <button key={g.id} type="button" onClick={() => setEditingGoal(g.id)} className="chip chip-off max-w-full">
-                <Dot color={areaOf(store, g).color} className="w-2 h-2" />
-                <span className="truncate">{g.title}</span>
-                {g.status === 'active' && g.doBy && <span className="text-stone-500 whitespace-nowrap">{formatDoBy(g)}</span>}
-                {g.status === 'done' ? <span aria-label="done">✓</span> : p.total > 0 && <span className="text-stone-500">{p.done}/{p.total}</span>}
-              </button>
-            );
-          })}
-          </div>
-        </div>
+        <section className="card !p-0 overflow-hidden" aria-label="This week's goals">
+          <p className="section-label px-4 pt-3 pb-1">This week's goals</p>
+          <Sortable items={goals} onReorder={ids => update(s => reorderGoals(s, ids))} className="divide-y divide-stone-800">
+            {(g, handle) => {
+              const p = goalProgress(store, g, today);
+              return (
+                <div className="flex items-center gap-1 pr-2 hover:bg-stone-800/50">
+                  <button type="button" onClick={() => setEditingGoal(g.id)} className="flex-1 min-w-0 flex items-center gap-2.5 pl-4 pr-2 py-2.5 text-left text-sm font-medium text-stone-200 cursor-pointer">
+                    <Dot color={areaOf(store, g).color} />
+                    <span className="flex-1 min-w-0 break-words">{g.title}</span>
+                    <span className="text-xs font-normal text-stone-400 whitespace-nowrap">
+                      {g.status === 'done'
+                        ? <span aria-label="done">✓</span>
+                        : [formatDoBy(g), p.total > 0 && `${p.done}/${p.total}`].filter(Boolean).join(' · ')}
+                    </span>
+                  </button>
+                  {handle}
+                </div>
+              );
+            }}
+          </Sortable>
+        </section>
       )}
 
       <OverdueCard onOpen={setEditingGoal} />
