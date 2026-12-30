@@ -1,0 +1,38 @@
+import { useState } from 'react';
+import type { Goal } from '../../types';
+import { useMosaic } from '../../hooks/useMosaicStore';
+import { areaOf } from '../../lib/selectors';
+import { Dot } from '../shared/Controls';
+import { GoalEditor } from '../shared/GoalEditor';
+import { ProgressBar } from '../shared/ProgressBar';
+
+/** Goals for one period. Tapping one opens its editor. */
+export function GoalList({ goals }: { goals: Goal[] }) {
+  const { store } = useMosaic();
+  const [editing, setEditing] = useState<string | null>(null);
+  const goal = store.goals.find(g => g.id === editing);
+  if (goals.length === 0) return null;
+  return (
+    <>
+      <ul className="space-y-1.5">
+        {goals.map(g => (
+          <li key={g.id}>
+            <button
+              type="button"
+              onClick={() => setEditing(g.id)}
+              className={`w-full flex items-start gap-2.5 text-left bg-stone-800 hover:bg-stone-700/80 rounded-xl px-3 py-2.5 transition-colors cursor-pointer ${g.status === 'retired' ? 'opacity-60' : ''}`}
+            >
+              <Dot color={areaOf(store, g).color} className="w-2.5 h-2.5 mt-1.5" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm font-medium text-stone-200 break-words">{g.title}</span>
+                {g.status !== 'retired' && <ProgressBar goal={g} />}
+              </span>
+              {g.status !== 'active' && <span className="text-xs text-stone-400 mt-0.5">{g.status === 'done' ? 'Done' : 'Retired'}</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {goal && <GoalEditor key={goal.id} goal={goal} onClose={() => setEditing(null)} />}
+    </>
+  );
+}

@@ -1,0 +1,16 @@
+{
+  "id": "/mosaic/",
+  "name": "Mosaic",
+  "short_name": "Mosaic",
+  "description": "Goals and days, in color.",
+  "start_url": "/mosaic/",
+  "scope": "/mosaic/",
+  "display": "standalone",
+  "background_color": "#0c0a09",
+  "theme_color": "#1c1917",
+  "icons": [
+    { "src": "/mosaic/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/mosaic/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/mosaic/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
