@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Task } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import { deleteTask, editTask, letGo, type TaskFields } from '../../lib/actions';
-import { resolveAreaId, taskParentOptions } from '../../lib/selectors';
+import { goalAreaId, resolveAreaId, taskParentOptions } from '../../lib/selectors';
 import { formatDisplayDate, weekStart } from '../../lib/dateUtils';
 import { Modal } from './Modal';
 import { areaDetail, goalDetail, minutesDetail } from '../../lib/choices';
@@ -26,12 +26,12 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
 
   function pickGoal(id: string | undefined) {
     setParentId(id);
-    const goal = store.goals.find(g => g.id === id);
-    if (goal) setAreaId(resolveAreaId(store, goal));
+    setAreaId(goalAreaId(store, id) || areaId);
   }
 
   function pickArea(id: string) {
-    if (id !== areaId) setParentId(undefined);
+    // A goal with no tag has nothing to disagree with, so the link stays.
+    if (id !== areaId && goalAreaId(store, parentId)) setParentId(undefined);
     setAreaId(id);
   }
 
@@ -63,10 +63,10 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
           <ChoiceField detail={minutesDetail('Time it took', actualMin, setActual)} />
           <ChoiceField detail={minutesDetail('Estimate', estimateMin, setEstimate)} />
         </div>
-        {linkedTo && (
+        {linkedTo && (parentId !== linkedTo.id || goalAreaId(store, linkedTo.id)) && (
           <p className="text-xs text-stone-400">
             {parentId === linkedTo.id
-              ? `The color comes from “${linkedTo.title}”. Picking another area unlinks it.`
+              ? `The color comes from “${linkedTo.title}”. Picking another tag unlinks it.`
               : `No longer linked to “${linkedTo.title}” once saved.`}
           </p>
         )}

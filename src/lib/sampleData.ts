@@ -210,6 +210,5 @@ export function createSampleStore(today: string): MosaicStore {
       [addMonths(monthOf(today), -1)]: { text: 'More slow evenings. The long runs felt great.', sample: true },
     },
     dismissedBanners: [],
-    lastAreaId: 'work',
   };
 }

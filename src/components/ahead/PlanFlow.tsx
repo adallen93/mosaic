@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Goal } from '../../types';
-import { useDefaultArea, useMosaic } from '../../hooks/useMosaicStore';
+import { useMosaic } from '../../hooks/useMosaicStore';
 import type { PlanOption } from '../../lib/planning';
 import { openGoalsBefore, previousPeriod } from '../../lib/planning';
 import { bringAlong, parkTask, reorderTasks, reparkTask, setReflection } from '../../lib/actions';
@@ -190,11 +190,9 @@ function OpenGoals({ option, heading }: { option: PlanOption; heading: string })
 
 function ParkingStep({ week, current }: { week: string; current: boolean }) {
   const { store, today, update } = useMosaic();
-  const defaultArea = useDefaultArea();
   const [title, setTitle] = useState('');
-  const [picked, setPicked] = useState<string>();
+  const [areaId, setAreaId] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
-  const areaId = picked ?? defaultArea;
   const parked = parkedTasks(store, week, today);
   const earlier = parkedTasks(store, previousPeriod(week), today);
   const task = store.tasks.find(t => t.id === editing);
@@ -213,11 +211,12 @@ function ParkingStep({ week, current }: { week: string; current: boolean }) {
             if (!title.trim()) return;
             update(s => parkTask(s, { title, areaId }, week));
             setTitle('');
+            setAreaId('');
           }}
         >
           <input className="field" value={title} onChange={e => setTitle(e.target.value)} placeholder="Sometime this week" aria-label="Parking lot item" enterKeyHint="done" />
           <div className="flex items-center justify-between gap-2">
-            <ChoiceMenu detail={areaDetail(store, areaId, setPicked)} />
+            <ChoiceMenu detail={areaDetail(store, areaId, setAreaId)} />
             <button type="submit" className="btn btn-main">Park</button>
           </div>
         </form>

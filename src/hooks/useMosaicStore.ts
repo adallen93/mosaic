@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { MosaicStore } from '../types';
 import * as storage from '../lib/storage';
-import { activeAreas } from '../lib/selectors';
 import { todayString } from '../lib/dateUtils';
 
 export function download(text: string, filename: string): void {
@@ -59,11 +58,4 @@ export function useMosaic() {
   const value = useContext(MosaicContext);
   if (!value) throw new Error('useMosaic needs MosaicContext');
   return value;
-}
-
-/** The last-used area, unless it has since been archived. */
-export function useDefaultArea(): string {
-  const { store } = useMosaic();
-  const areas = activeAreas(store);
-  return (areas.find(a => a.id === store.lastAreaId) ?? areas[0])?.id ?? '';
 }

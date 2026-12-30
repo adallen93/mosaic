@@ -170,9 +170,17 @@ function ChoicePage({ detail, onBack, close }: { detail: Detail; onBack?: () => 
     const { setMinutes } = detail;
     return <MinutesPage label={detail.label} onBack={() => setTyping(false)} onSet={min => { setMinutes(min); close(); }} />;
   }
+  const groups = [...new Set(detail.choices.map(c => c.group))];
   return (
     <MenuPage key="choices" label={detail.label} onBack={onBack}>
-      {detail.choices.map(c => <MenuRow key={c.key} label={c.label} sub={c.sub} color={c.color} on={c.on} onClick={() => pick(c)} />)}
+      {groups.map((group, i) => (
+        <div key={group ?? ''} role="group" aria-label={group} className={i > 0 ? 'border-t border-stone-600 mt-2 pt-1' : ''}>
+          {group && <p className="section-label sticky -top-1.5 bg-stone-800 px-3 pt-2.5 pb-1.5" aria-hidden>{group}</p>}
+          {detail.choices.filter(c => c.group === group).map(c => (
+            <MenuRow key={c.key} label={c.label} sub={c.sub} color={c.color} on={c.on} onClick={() => pick(c)} />
+          ))}
+        </div>
+      ))}
       {detail.setMinutes && <MenuRow label="Other" more onClick={() => setTyping(true)} />}
       {detail.clear && detail.value && (
         <>

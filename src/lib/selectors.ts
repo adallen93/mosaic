@@ -1,27 +1,33 @@
 import type { Area, Goal, GoalLevel, MosaicStore, Task } from '../types';
+import { UNTAGGED } from '../constants';
 import { daysBetween, addDays, levelOf, monthsOfPeriod, weekStart } from './dateUtils';
 
 export const ROLL_DAYS = 7;
 
-const UNKNOWN_AREA: Area = { id: '', name: 'Other', color: '#78716c' };
-
 type Linked = Pick<Goal | Task, 'areaId' | 'parentId'>;
 
-/** A linked item takes its area from its parent, recursively. */
+/** The area of the highest goal an item is linked under. Goals with no tag are passed over. '' means untagged. */
 export function resolveAreaId(store: MosaicStore, item: Linked): string {
   const seen = new Set<string>();
   let current = item;
+  let areaId = item.areaId;
   while (current.parentId && !seen.has(current.parentId)) {
     seen.add(current.parentId);
     const parent = store.goals.find(g => g.id === current.parentId);
     if (!parent) break;
     current = parent;
+    areaId = parent.areaId || areaId;
   }
-  return current.areaId;
+  return areaId;
+}
+
+/** The area a goal gives to what's linked to it, or '' when it has none to give. */
+export function goalAreaId(store: MosaicStore, goalId: string | undefined): string {
+  return resolveAreaId(store, { areaId: '', parentId: goalId });
 }
 
 export function areaById(store: MosaicStore, id: string): Area {
-  return store.areas.find(a => a.id === id) ?? UNKNOWN_AREA;
+  return store.areas.find(a => a.id === id) ?? UNTAGGED;
 }
 
 export function areaOf(store: MosaicStore, item: Linked): Area {
@@ -143,7 +149,7 @@ function groupByArea(store: MosaicStore, tasks: Task[]): { area: Area; tasks: Ta
     const id = areaOf(store, t).id;
     groups.set(id, [...(groups.get(id) ?? []), t]);
   }
-  return [...store.areas, UNKNOWN_AREA].flatMap(area => {
+  return [...store.areas, UNTAGGED].flatMap(area => {
     const own = groups.get(area.id);
     return own ? [{ area, tasks: own }] : [];
   });

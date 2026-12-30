@@ -22,6 +22,9 @@ export function currentColor(saved: string): string {
   return JEWELS.find(([, old]) => old === saved)?.[0] ?? saved;
 }
 
+/** Tasks and goals with no tag. */
+export const UNTAGGED: Area = { id: '', name: 'Untagged', color: '#78716c' };
+
 export const MIN_AREAS = 3;
 export const MAX_AREAS = 5;
 

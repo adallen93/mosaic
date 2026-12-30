@@ -14,7 +14,7 @@ export interface Goal {
   /** '2026' | '2026-Q4' | '2026-12' | the week's Sunday, '2026-12-27' */
   period: string;
   title: string;
-  /** Used only when there is no parent. */
+  /** '' when untagged. A tagged parent's area is used instead. */
   areaId: string;
   /** week -> month goal, month -> quarter or year goal, quarter -> year goal */
   parentId?: string;
@@ -29,6 +29,7 @@ export interface Goal {
 export interface Task {
   id: string;
   title: string;
+  /** '' when untagged. A tagged parent's area is used instead. */
   areaId: string;
   /** A weekly goal. */
   parentId?: string;
@@ -59,8 +60,6 @@ export interface MosaicStore {
   reflections: Record<string, { text: string; sample?: boolean }>;
   /** Months whose planning banner was closed. */
   dismissedBanners: string[];
-  /** Preselected in quick add. */
-  lastAreaId?: string;
   hideInstallHint?: boolean;
   hideRecoveryNotice?: boolean;
 }

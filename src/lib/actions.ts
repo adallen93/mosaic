@@ -2,7 +2,7 @@
 // Any change to a sample record makes it the user's own.
 import type { Goal, GoalLevel, MosaicStore, Task } from '../types';
 import { MAX_AREAS, MIN_AREAS } from '../constants';
-import { activeAreas, periodCovers, resolveAreaId } from './selectors';
+import { activeAreas, goalAreaId, periodCovers, resolveAreaId } from './selectors';
 
 export function newId(): string {
   // crypto.randomUUID is missing when the dev server is opened over plain http from a phone.
@@ -18,24 +18,20 @@ function patch<T extends { sample?: boolean }>(record: T, fields: Partial<T>): v
   delete record.sample;
 }
 
-/** An area and a parent can't both be chosen: a new parent wins, and otherwise a different area unlinks. */
+/**
+ * A tagged parent decides the area: a new parent wins, and otherwise a different area
+ * unlinks. A parent with no tag leaves the item's own area alone.
+ */
 function linkFields(
   store: MosaicStore,
   record: { areaId: string; parentId?: string },
   fields: { areaId?: string; parentId?: string },
 ) {
-  const link: { areaId?: string; parentId?: string } = {};
-  if (fields.parentId && fields.parentId !== record.parentId) {
-    link.parentId = fields.parentId;
-    link.areaId = resolveAreaId(store, { areaId: record.areaId, parentId: fields.parentId });
-  } else if (fields.areaId && fields.areaId !== resolveAreaId(store, record)) {
-    link.areaId = fields.areaId;
-    link.parentId = undefined;
-  } else if ('parentId' in fields && !fields.parentId) {
-    link.areaId = resolveAreaId(store, record);
-    link.parentId = undefined;
-  }
-  return link;
+  const parentId = 'parentId' in fields ? fields.parentId : record.parentId;
+  const own = fields.areaId ?? resolveAreaId(store, record);
+  const given = goalAreaId(store, parentId);
+  const unlinks = given !== '' && own !== given && parentId === record.parentId;
+  return unlinks ? { areaId: own, parentId: undefined } : { areaId: given || own, parentId };
 }
 
 /** The order records are saved in is the order lists show. These ids trade places among themselves; the rest stay put. */
@@ -71,7 +67,6 @@ export function addTask(store: MosaicStore, draft: TaskDraft, when: Partial<Task
   task.areaId = resolveAreaId(store, task);
   store.tasks.push(Object.assign(task, when));
   if (task.priority) toTop(store, task);
-  store.lastAreaId = task.areaId;
 }
 
 export function planTask(store: MosaicStore, draft: TaskDraft, day: string, id?: string): void {

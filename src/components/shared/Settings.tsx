@@ -88,7 +88,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
           <p className="section-label">Life areas</p>
           {active.map(a => <AreaRow key={a.id} area={a} canArchive={active.length > MIN_AREAS} />)}
           <div className="flex items-center justify-between">
-            <p className="text-xs text-stone-400">Keep {MIN_AREAS} to {MAX_AREAS}. Archived areas keep their history.</p>
+            <p className="text-xs text-stone-400">These are your tags. Keep {MIN_AREAS} to {MAX_AREAS}. Archived areas keep their history.</p>
             {active.length < MAX_AREAS && (
               <button
                 type="button"

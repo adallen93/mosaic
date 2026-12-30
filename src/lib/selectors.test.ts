@@ -140,6 +140,28 @@ describe('areas and links', () => {
     expect(sel.areaOf(s, s.goals[0]).id).toBe('work');
     expect(sel.goalProgress(s, s.goals[0], TODAY).total).toBe(1);
   });
+  it('leaves untagged items untagged, and counts them', () => {
+    const s = store();
+    a.logTask(s, { title: 'x', areaId: '' }, TODAY, 't');
+    expect(sel.areaOf(s, s.tasks[0]).name).toBe('Untagged');
+    expect(sel.dayBands(s, TODAY)).toMatchObject([{ area: { id: '' }, count: 1 }]);
+    a.editTask(s, 't', { areaId: 'work' });
+    expect(s.tasks[0].areaId).toBe('work');
+    a.editTask(s, 't', { areaId: '' });
+    expect(s.tasks[0].areaId).toBe('');
+  });
+  it('keeps an item’s own tag under an untagged goal, until that goal gets one', () => {
+    const s = store({ goals: [goal('g', { areaId: '' })], tasks: [task('t', { areaId: 'work' })] });
+    a.editTask(s, 't', { parentId: 'g' });
+    expect(sel.areaOf(s, s.tasks[0]).id).toBe('work');
+    a.editTask(s, 't', { areaId: 'learning' });
+    expect(s.tasks[0]).toMatchObject({ parentId: 'g', areaId: 'learning' });
+    a.editGoal(s, 'g', { areaId: 'family' });
+    expect(sel.areaOf(s, s.tasks[0]).id).toBe('family');
+    a.editTask(s, 't', { areaId: '' });
+    expect(s.tasks[0].parentId).toBeUndefined();
+    expect(sel.areaOf(s, s.tasks[0]).id).toBe('');
+  });
   it('keeps between 3 and 5 active areas', () => {
     const s = store();
     a.addArea(s, 'Sixth', '#14b8a6');

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { UNTAGGED } from '../../constants';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import { areaOf, dayBands, doneOn, shortName } from '../../lib/selectors';
 import { dayOfWeek, formatDisplayDate, formatMonthYear, getDaysInMonth, monthName } from '../../lib/dateUtils';
@@ -17,7 +18,7 @@ export function ColorCalendar({ months }: { months: string[] }) {
   const entries = day ? doneOn(store, day) : [];
   const task = store.tasks.find(t => t.id === editing);
   const used = new Set(store.tasks.filter(t => t.doneDate && months.includes(t.doneDate.slice(0, 7))).map(t => areaOf(store, t).id));
-  const legend = store.areas.filter(a => used.has(a.id));
+  const legend = [...store.areas, UNTAGGED].filter(a => used.has(a.id));
 
   return (
     <section className="card" aria-label="Color calendar">

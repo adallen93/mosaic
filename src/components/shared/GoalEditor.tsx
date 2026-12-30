@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Goal, GoalStatus } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import { deleteGoal, editGoal } from '../../lib/actions';
-import { parentOptions, resolveAreaId } from '../../lib/selectors';
+import { goalAreaId, parentOptions, resolveAreaId } from '../../lib/selectors';
 import { formatPeriod } from '../../lib/dateUtils';
 import { Modal } from './Modal';
 import { areaDetail, doByDetail, goalDetail } from '../../lib/choices';
@@ -20,16 +20,19 @@ export function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void 
 
   const linkedTo = store.goals.find(g => g.id === goal.parentId);
   const options = parentOptions(store, goal.period);
-  const parents = linkedTo && !options.includes(linkedTo) ? [linkedTo, ...options] : options;
+  // Longest period last, so an older or retired link still sits with its own kind.
+  const parents = linkedTo && !options.includes(linkedTo)
+    ? [linkedTo, ...options].sort((a, b) => b.period.length - a.period.length)
+    : options;
 
   function pickParent(id: string | undefined) {
     setParentId(id);
-    const parent = store.goals.find(g => g.id === id);
-    if (parent) setAreaId(resolveAreaId(store, parent));
+    setAreaId(goalAreaId(store, id) || areaId);
   }
 
   function pickArea(id: string) {
-    if (id !== areaId) setParentId(undefined);
+    // A goal with no tag has nothing to disagree with, so the link stays.
+    if (id !== areaId && goalAreaId(store, parentId)) setParentId(undefined);
     setAreaId(id);
   }
 
@@ -53,10 +56,10 @@ export function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void 
           {parents.length > 0 && <ChoiceField detail={goalDetail(store, 'Part of', parents, parentId, pickParent, true)} />}
           <ChoiceField detail={doByDetail(goal.period, today, doBy, setDoBy)} />
         </div>
-        {linkedTo && (
+        {linkedTo && (parentId !== linkedTo.id || goalAreaId(store, linkedTo.id)) && (
           <p className="text-xs text-stone-400">
             {parentId === linkedTo.id
-              ? `The color comes from “${linkedTo.title}”. Picking another area unlinks it.`
+              ? `The color comes from “${linkedTo.title}”. Picking another tag unlinks it.`
               : `No longer linked to “${linkedTo.title}” once saved.`}
           </p>
         )}

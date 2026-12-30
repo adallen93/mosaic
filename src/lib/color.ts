@@ -1,5 +1,9 @@
+import { UNTAGGED } from '../constants';
+
 /** An area color lit up but still saturated, so dots, outlines and thin bars show on the dark cards. */
 export function tint(color: string): string {
+  // Boosting a gray would turn it into a color.
+  if (color === UNTAGGED.color) return '#a8a29e';
   return `oklch(from ${color} max(l, 0.62) max(c, 0.12) h)`;
 }
 
