@@ -24,7 +24,7 @@ export interface Goal {
   title: string;
   /** '' when untagged. A tagged parent's area is used instead. */
   areaId: string;
-  /** week -> month goal, month -> quarter or year goal, quarter -> year goal */
+  /** week -> month goal, month -> quarter or year goal, quarter -> year goal. A suggestion that is due can skip levels. */
   parentId?: string;
   status: GoalStatus;
   /** Optional last day to do it by: the end of a quarter, month, week or day inside `period`. */
@@ -47,7 +47,7 @@ export interface Task {
   title: string;
   /** '' when untagged. A tagged parent's area is used instead. */
   areaId: string;
-  /** A weekly goal. */
+  /** Usually a weekly goal. A longer-range one when added from "Due today". */
   parentId?: string;
   /** Day it is planned for, or logged on. */
   date?: string;

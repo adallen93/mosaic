@@ -3,14 +3,16 @@ import type { Goal } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import type { PlanOption } from '../../lib/planning';
 import { openGoalsBefore, previousPeriod } from '../../lib/planning';
-import { bringAlong, parkTask, putBack, reorderTasks, reparkTask, setReflection } from '../../lib/actions';
-import { areaBalance, areaOf, goalsFor, parkedTasks } from '../../lib/selectors';
-import { formatMonthYear, formatPeriod, formatWeek, levelOf, monthName, monthsOfPeriod, periodOf, weekEnd } from '../../lib/dateUtils';
+import { addGoal, bringAlong, parkTask, putBack, reorderTasks, reparkTask, setReflection } from '../../lib/actions';
+import { dueInPeriod } from '../../lib/due';
+import { areaBalance, areaOf, goalsFor, parkedTasks, resolveAreaId } from '../../lib/selectors';
+import { daysOfPeriod, formatMonthYear, formatPeriod, formatWeek, monthName, monthsOfPeriod, periodOf, weekEnd } from '../../lib/dateUtils';
 import { areaDetail } from '../../lib/choices';
 import { Dot } from '../shared/Controls';
 import { ChoiceMenu } from '../shared/Menu';
 import { GoalForm } from '../shared/GoalForm';
 import { Sortable } from '../shared/Sortable';
+import { DueList } from '../shared/DueList';
 import { TaskRow } from '../shared/TaskRow';
 import { TaskEditor } from '../shared/TaskEditor';
 import { AreaBalance } from '../lookback/AreaBalance';
@@ -18,12 +20,6 @@ import { ColorCalendar } from '../lookback/ColorCalendar';
 import { GoalList } from './GoalList';
 
 type Step = 'glance' | 'goals' | 'parking';
-
-function daysOf(period: string): { from: string; to: string } {
-  if (levelOf(period) === 'week') return { from: period, to: weekEnd(period) };
-  const months = monthsOfPeriod(period);
-  return { from: `${months[0]}-01`, to: `${months[months.length - 1]}-31` };
-}
 
 const PROMPTS: Record<PlanOption['kind'], { ask: string; hint: string }> = {
   week: { ask: 'What would make it a good week?', hint: 'Two to four, or fewer. Linking to a monthly goal is optional.' },
@@ -38,7 +34,7 @@ export function PlanFlow({ option, onClose }: { option: PlanOption; onClose: () 
 
   // Nothing to look back on means starting straight at the goals. Fixed once the flow opens.
   const [steps] = useState<Step[]>(() => {
-    const { from, to } = daysOf(before);
+    const { from, to } = daysOfPeriod(before);
     const history = goalsFor(store, before).length > 0 || areaBalance(store, from, to).completions > 0;
     const rest: Step[] = kind === 'week' ? ['goals', 'parking'] : ['goals'];
     return history ? ['glance', ...rest] : rest;
@@ -118,7 +114,7 @@ function QuarterGlance({ quarter, current }: { quarter: string; current: boolean
     <>
       <p className="text-sm text-stone-400">{formatPeriod(quarter)}{current ? ' so far' : ''}, in color. Skip ahead whenever you like.</p>
       <ColorCalendar months={monthsOfPeriod(quarter)} />
-      <AreaBalance {...daysOf(quarter)} label={formatPeriod(quarter)} />
+      <AreaBalance {...daysOfPeriod(quarter)} label={formatPeriod(quarter)} />
       <GoalList goals={goalsFor(store, quarter).filter(g => g.status !== 'retired')} />
     </>
   );
@@ -141,8 +137,22 @@ function GoalStep({ option, current }: { option: PlanOption; current: boolean })
         )}
         <GoalForm period={period} placeholder={`A goal for the ${kind}`} />
       </div>
+      <DueGoals option={option} />
       <OpenGoals option={option} heading={`Still open from ${current ? 'this' : 'last'} ${kind}`} />
     </>
+  );
+}
+
+/** Longer-range goals due in the time being planned. Adding one makes a linked goal for it. */
+function DueGoals({ option }: { option: PlanOption }) {
+  const { store, today, update } = useMosaic();
+  const { kind, period } = option;
+  return (
+    <DueList
+      heading={`Due ${kind === 'week' ? '' : 'in '}${formatPeriod(period)}`}
+      items={dueInPeriod(store, period, today)}
+      onAdd={({ goal, linkTo }) => update(s => addGoal(s, { level: kind, period, title: goal.title, areaId: resolveAreaId(s, goal), parentId: linkTo.id }))}
+    />
   );
 }
 

@@ -71,7 +71,7 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
         </label>
         <div className="divide-y divide-stone-800">
           <ChoiceField detail={areaDetail(store, areaId, pickArea)} />
-          {goals.length > 0 && <ChoiceField detail={goalDetail(store, 'Weekly goal', goals, parentId, pickGoal)} />}
+          {goals.length > 0 && <ChoiceField detail={goalDetail(store, linkedTo && linkedTo.level !== 'week' ? 'Part of' : 'Weekly goal', goals, parentId, pickGoal)} />}
           <ChoiceField detail={minutesDetail('Time it took', actualMin, setActual)} />
           <ChoiceField detail={minutesDetail('Estimate', estimateMin, setEstimate)} />
           {countable.length > 0 && <ChoiceField detail={countTowardDetail(store, countable, counts?.goalId, pickCounted)} />}

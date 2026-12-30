@@ -114,6 +114,13 @@ export function monthsOfPeriod(period: string): string[] {
   }
 }
 
+/** First and last day, for comparing dates. A month's last day is always written as the 31st. */
+export function daysOfPeriod(period: string): { from: string; to: string } {
+  if (levelOf(period) === 'week') return { from: period, to: weekEnd(period) };
+  const months = monthsOfPeriod(period);
+  return { from: `${months[0]}-01`, to: `${months[months.length - 1]}-31` };
+}
+
 export function yearMonths(month: string): string[] {
   const year = month.slice(0, 4);
   return Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);

@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import type { Task } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
-import { editTask, letGo, moveToDay, reorderGoals, reorderTasks } from '../../lib/actions';
-import { areaOf, goalProgress, goalsFor, parkedTasks, tasksInStage, todayTasks } from '../../lib/selectors';
+import { editTask, letGo, moveToDay, planTask, reorderGoals, reorderTasks } from '../../lib/actions';
+import { areaOf, goalProgress, goalsFor, parkedTasks, resolveAreaId, tasksInStage, todayTasks } from '../../lib/selectors';
 import { formatLongDate, weekStart } from '../../lib/dateUtils';
 import { AddCountButton } from '../shared/Counting';
 import { Dot } from '../shared/Controls';
+import { DueList } from '../shared/DueList';
 import { Sortable } from '../shared/Sortable';
 import { TaskRow } from '../shared/TaskRow';
 import { TaskEditor } from '../shared/TaskEditor';
 import { GoalEditor } from '../shared/GoalEditor';
 import { countOf, formatCount } from '../../lib/counts';
+import { dueToday } from '../../lib/due';
 import { formatDoBy } from '../../lib/doBy';
 import { OverdueCard } from './OverdueCard';
 import { QuickAdd } from './QuickAdd';
@@ -63,6 +65,12 @@ export function TodayTab() {
           </Sortable>
         )}
       </section>
+
+      <DueList
+        heading="Due today"
+        items={dueToday(store, today)}
+        onAdd={({ goal, linkTo }) => update(s => planTask(s, { title: goal.title, areaId: resolveAreaId(s, goal), parentId: linkTo.id }, today))}
+      />
 
       {around.length > 0 && (
         <section className="card !p-0 overflow-hidden" aria-label="Still around">

@@ -85,12 +85,14 @@ export function goalsFor(store: MosaicStore, period: string): Goal[] {
   return store.goals.filter(g => g.period === period);
 }
 
-/** The levels a goal can link up to, nearest first. */
+/** The levels offered when linking a goal upward, nearest first. */
 const PARENT_LEVELS: Record<GoalLevel, GoalLevel[]> = { week: ['month'], month: ['quarter', 'year'], quarter: ['year'], year: [] };
 
-/** Whether a goal for `parentPeriod` can hold one for `childPeriod`. */
+const LEVELS: GoalLevel[] = ['week', 'month', 'quarter', 'year'];
+
+/** Whether a goal for `parentPeriod` can hold one for `childPeriod`: a longer period that overlaps it. */
 export function periodCovers(parentPeriod: string, childPeriod: string): boolean {
-  return PARENT_LEVELS[levelOf(childPeriod)].includes(levelOf(parentPeriod))
+  return LEVELS.indexOf(levelOf(parentPeriod)) > LEVELS.indexOf(levelOf(childPeriod))
     && monthsOfPeriod(childPeriod).some(m => monthsOfPeriod(parentPeriod).includes(m));
 }
 
