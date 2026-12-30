@@ -5,7 +5,9 @@ import { deleteTask, editTask, letGo, type TaskFields } from '../../lib/actions'
 import { resolveAreaId, taskParentOptions } from '../../lib/selectors';
 import { formatDisplayDate, weekStart } from '../../lib/dateUtils';
 import { Modal } from './Modal';
-import { AreaChips, ConfirmButton, GoalChips, MinutesChips } from './Controls';
+import { areaDetail, goalDetail, minutesDetail } from '../../lib/choices';
+import { ConfirmButton } from './Controls';
+import { ChoiceField, Dots, Menu, MenuPage, MenuRow } from './Menu';
 
 export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void }) {
   const { store, today, update } = useMosaic();
@@ -55,36 +57,33 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
           <input type="checkbox" checked={done} onChange={e => setDone(e.target.checked)} className="w-5 h-5 accent-amber-400" />
           Done{done && ` · ${formatDisplayDate(task.doneDate ?? today)}`}
         </label>
-        <div>
-          <p className="text-xs text-stone-400 mb-1.5">Area</p>
-          <AreaChips value={areaId} onChange={pickArea} />
-          {linkedTo && (
-            <p className="text-xs text-stone-400 mt-2">
-              {parentId === linkedTo.id
-                ? `The color comes from “${linkedTo.title}”. Picking another area unlinks it.`
-                : `No longer linked to “${linkedTo.title}” once saved.`}
-            </p>
-          )}
+        <div className="divide-y divide-stone-800">
+          <ChoiceField detail={areaDetail(store, areaId, pickArea)} />
+          {goals.length > 0 && <ChoiceField detail={goalDetail(store, 'Weekly goal', goals, parentId, pickGoal)} />}
+          <ChoiceField detail={minutesDetail('Time it took', actualMin, setActual)} />
+          <ChoiceField detail={minutesDetail('Estimate', estimateMin, setEstimate)} />
         </div>
-        <GoalChips label="Weekly goal" goals={goals} value={parentId} onChange={pickGoal} />
-        <div>
-          <p className="text-xs text-stone-400 mb-1.5">Time it took</p>
-          <MinutesChips label="Time it took" value={actualMin} onChange={setActual} />
-        </div>
-        <div>
-          <p className="text-xs text-stone-400 mb-1.5">Estimate</p>
-          <MinutesChips label="Estimate" value={estimateMin} onChange={setEstimate} />
-        </div>
+        {linkedTo && (
+          <p className="text-xs text-stone-400">
+            {parentId === linkedTo.id
+              ? `The color comes from “${linkedTo.title}”. Picking another area unlinks it.`
+              : `No longer linked to “${linkedTo.title}” once saved.`}
+          </p>
+        )}
         <label className="flex items-center gap-2.5 text-sm text-stone-300 cursor-pointer">
           <input type="checkbox" checked={priority} onChange={e => setPriority(e.target.checked)} className="w-5 h-5 accent-amber-400" />
           Priority
         </label>
-        <div className="flex items-center gap-1 pt-1">
-          <button type="submit" disabled={!title.trim()} className="btn btn-main mr-auto">Save</button>
-          {!task.doneDate && (
-            <button type="button" className="btn-quiet" onClick={() => { update(s => letGo(s, task.id)); onClose(); }}>Let go</button>
-          )}
-          <ConfirmButton label="Delete" confirm="Tap again to delete" onConfirm={() => { update(s => deleteTask(s, task.id)); onClose(); }} />
+        <div className="flex items-center justify-between pt-1">
+          <button type="submit" disabled={!title.trim()} className="btn btn-main">Save</button>
+          <Menu label="More options" className="pill !px-2.5" button={<Dots />}>
+            {() => (
+              <MenuPage label="Options">
+                {!task.doneDate && <MenuRow label="Let go" sub="Take it off your lists" onClick={() => { update(s => letGo(s, task.id)); onClose(); }} />}
+                <ConfirmButton role="menuitem" className="pop-row" label="Delete" confirm="Tap again to delete" onConfirm={() => { update(s => deleteTask(s, task.id)); onClose(); }} />
+              </MenuPage>
+            )}
+          </Menu>
         </div>
       </form>
     </Modal>

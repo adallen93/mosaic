@@ -5,21 +5,21 @@ export interface Area {
   archived?: boolean;
 }
 
-export type GoalLevel = 'year' | 'month' | 'week';
+export type GoalLevel = 'year' | 'quarter' | 'month' | 'week';
 export type GoalStatus = 'active' | 'done' | 'retired';
 
 export interface Goal {
   id: string;
   level: GoalLevel;
-  /** '2026' | '2026-12' | the week's Sunday, '2026-12-27' */
+  /** '2026' | '2026-Q4' | '2026-12' | the week's Sunday, '2026-12-27' */
   period: string;
   title: string;
   /** Used only when there is no parent. */
   areaId: string;
-  /** week -> month goal, month -> year goal */
+  /** week -> month goal, month -> quarter or year goal, quarter -> year goal */
   parentId?: string;
   status: GoalStatus;
-  /** Optional last day to do it by: the end of a quarter, week or day inside `period`. */
+  /** Optional last day to do it by: the end of a quarter, month, week or day inside `period`. */
   doBy?: string;
   createdAt: string;
   sample?: boolean;

@@ -5,8 +5,10 @@ import type { PlanOption } from '../../lib/planning';
 import { openGoalsBefore, previousPeriod } from '../../lib/planning';
 import { bringAlong, parkTask, reparkTask, setReflection } from '../../lib/actions';
 import { areaBalance, areaOf, goalsFor, parkedTasks } from '../../lib/selectors';
-import { formatMonthYear, formatWeek, monthName, monthOf, weekEnd, weekStart } from '../../lib/dateUtils';
-import { AreaChips, Dot } from '../shared/Controls';
+import { formatMonthYear, formatPeriod, formatWeek, levelOf, monthName, monthsOfPeriod, periodOf, weekEnd } from '../../lib/dateUtils';
+import { areaDetail } from '../../lib/choices';
+import { Dot } from '../shared/Controls';
+import { ChoiceMenu } from '../shared/Menu';
 import { GoalForm } from '../shared/GoalForm';
 import { TaskRow } from '../shared/TaskRow';
 import { TaskEditor } from '../shared/TaskEditor';
@@ -16,6 +18,18 @@ import { GoalList } from './GoalList';
 
 type Step = 'glance' | 'goals' | 'parking';
 
+function daysOf(period: string): { from: string; to: string } {
+  if (levelOf(period) === 'week') return { from: period, to: weekEnd(period) };
+  const months = monthsOfPeriod(period);
+  return { from: `${months[0]}-01`, to: `${months[months.length - 1]}-31` };
+}
+
+const PROMPTS: Record<PlanOption['kind'], { ask: string; hint: string }> = {
+  week: { ask: 'What would make it a good week?', hint: 'Two to four, or fewer. Linking to a monthly goal is optional.' },
+  month: { ask: 'What matters most?', hint: 'One or two is plenty. Each can be part of a quarterly or yearly goal.' },
+  quarter: { ask: 'What would you love to have done by the end of it?', hint: 'One or two is plenty. Each can be part of a yearly goal.' },
+};
+
 export function PlanFlow({ option, onClose }: { option: PlanOption; onClose: () => void }) {
   const { store, today } = useMosaic();
   const { kind, period } = option;
@@ -23,8 +37,7 @@ export function PlanFlow({ option, onClose }: { option: PlanOption; onClose: () 
 
   // Nothing to look back on means starting straight at the goals. Fixed once the flow opens.
   const [steps] = useState<Step[]>(() => {
-    const to = kind === 'week' ? weekEnd(before) : `${before}-31`;
-    const from = kind === 'week' ? before : `${before}-01`;
+    const { from, to } = daysOf(before);
     const history = goalsFor(store, before).length > 0 || areaBalance(store, from, to).completions > 0;
     const rest: Step[] = kind === 'week' ? ['goals', 'parking'] : ['goals'];
     return history ? ['glance', ...rest] : rest;
@@ -32,7 +45,7 @@ export function PlanFlow({ option, onClose }: { option: PlanOption; onClose: () 
   const [index, setIndex] = useState(0);
   const step = steps[index];
   const last = index === steps.length - 1;
-  const current = kind === 'week' ? before === weekStart(today) : before === monthOf(today);
+  const current = before === periodOf(kind, today);
 
   useEffect(() => { window.scrollTo(0, 0); }, [index]);
 
@@ -41,12 +54,16 @@ export function PlanFlow({ option, onClose }: { option: PlanOption; onClose: () 
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-lg font-semibold text-stone-100">{option.label}</h1>
-          <p className="text-sm text-stone-400">{kind === 'week' ? formatWeek(period) : formatMonthYear(period)}</p>
+          <p className="text-sm text-stone-400">{formatPeriod(period)}</p>
         </div>
         <button type="button" className="btn-quiet" onClick={onClose}>Close</button>
       </div>
 
-      {step === 'glance' && (kind === 'week' ? <WeekGlance week={before} current={current} /> : <MonthGlance month={before} current={current} />)}
+      {step === 'glance' && (
+        kind === 'week' ? <WeekGlance week={before} current={current} />
+        : kind === 'month' ? <MonthGlance month={before} current={current} />
+        : <QuarterGlance quarter={before} current={current} />
+      )}
       {step === 'goals' && <GoalStep option={option} current={current} />}
       {step === 'parking' && <ParkingStep week={period} current={current} />}
 
@@ -94,28 +111,34 @@ function MonthGlance({ month, current }: { month: string; current: boolean }) {
   );
 }
 
+function QuarterGlance({ quarter, current }: { quarter: string; current: boolean }) {
+  const { store } = useMosaic();
+  return (
+    <>
+      <p className="text-sm text-stone-400">{formatPeriod(quarter)}{current ? ' so far' : ''}, in color. Skip ahead whenever you like.</p>
+      <ColorCalendar months={monthsOfPeriod(quarter)} />
+      <AreaBalance {...daysOf(quarter)} label={formatPeriod(quarter)} />
+      <GoalList goals={goalsFor(store, quarter).filter(g => g.status !== 'retired')} />
+    </>
+  );
+}
+
 function GoalStep({ option, current }: { option: PlanOption; current: boolean }) {
   const { store } = useMosaic();
   const { kind, period } = option;
   const goals = goalsFor(store, period).filter(g => g.status !== 'retired');
-  const month = kind === 'month';
   return (
     <>
       <div className="card space-y-4">
         <div>
-          <p className="text-sm font-medium text-stone-200">{month ? 'What matters most?' : 'What would make it a good week?'}</p>
-          <p className="text-xs text-stone-400 mt-0.5">{month ? 'One or two is plenty.' : 'Two to four, or fewer. Linking is optional.'}</p>
+          <p className="text-sm font-medium text-stone-200">{PROMPTS[kind].ask}</p>
+          <p className="text-xs text-stone-400 mt-0.5">{PROMPTS[kind].hint}</p>
         </div>
         <GoalList goals={goals} />
-        {month && goals.length >= 3 && (
-          <p className="text-xs text-stone-400">That's {goals.length} for the month. Fewer often feels lighter, but it's up to you.</p>
+        {kind !== 'week' && goals.length >= 3 && (
+          <p className="text-xs text-stone-400">That's {goals.length} for the {kind}. Fewer often feels lighter, but it's up to you.</p>
         )}
-        <GoalForm
-          level={kind}
-          period={period}
-          placeholder={month ? 'A goal for the month' : 'A goal for the week'}
-          compass={month ? `Part of a ${period.slice(0, 4)} goal?` : "Part of a monthly goal?"}
-        />
+        <GoalForm period={period} placeholder={`A goal for the ${kind}`} />
       </div>
       <OpenGoals option={option} heading={`Still open from ${current ? 'this' : 'last'} ${kind}`} />
     </>
@@ -191,11 +214,11 @@ function ParkingStep({ week, current }: { week: string; current: boolean }) {
             setTitle('');
           }}
         >
-          <div className="flex gap-2">
-            <input className="field" value={title} onChange={e => setTitle(e.target.value)} placeholder="Sometime this week" aria-label="Parking lot item" enterKeyHint="done" />
+          <input className="field" value={title} onChange={e => setTitle(e.target.value)} placeholder="Sometime this week" aria-label="Parking lot item" enterKeyHint="done" />
+          <div className="flex items-center justify-between gap-2">
+            <ChoiceMenu detail={areaDetail(store, areaId, setPicked)} />
             <button type="submit" className="btn btn-main">Park</button>
           </div>
-          <AreaChips value={areaId} onChange={setPicked} />
         </form>
         {parked.length > 0 && (
           <div className="divide-y divide-stone-800 -mx-4" role="group" aria-label="Parked">

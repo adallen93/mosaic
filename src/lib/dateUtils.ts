@@ -1,4 +1,6 @@
-// Dates are local 'YYYY-MM-DD' strings, months are 'YYYY-MM', and a week is named by its Sunday.
+// Dates are local 'YYYY-MM-DD' strings, months are 'YYYY-MM', quarters are 'YYYY-Q4', and a week is
+// named by its Sunday.
+import type { GoalLevel } from '../types';
 
 export function formatDate(d: Date): string {
   const y = d.getFullYear();
@@ -73,6 +75,45 @@ export function quarterMonths(month: string): string[] {
   return [0, 1, 2].map(i => `${y}-${String(first + i).padStart(2, '0')}`);
 }
 
+export function quarterOf(s: string): string {
+  return `${s.slice(0, 4)}-Q${Math.ceil(Number(s.slice(5, 7)) / 3)}`;
+}
+
+// ---- Periods: the year, quarter, month or week a goal is for ----
+
+export function levelOf(period: string): GoalLevel {
+  if (period.length === 4) return 'year';
+  if (period.length === 10) return 'week';
+  return period[5] === 'Q' ? 'quarter' : 'month';
+}
+
+/** The period of this level that a day is in. */
+export function periodOf(level: GoalLevel, day: string): string {
+  if (level === 'year') return day.slice(0, 4);
+  if (level === 'quarter') return quarterOf(day);
+  return level === 'month' ? monthOf(day) : weekStart(day);
+}
+
+/** The period `n` steps later, or earlier when negative. */
+export function shiftPeriod(period: string, n: number): string {
+  switch (levelOf(period)) {
+    case 'year': return String(Number(period) + n);
+    case 'quarter': return quarterOf(addMonths(monthsOfPeriod(period)[0], n * 3));
+    case 'month': return addMonths(period, n);
+    case 'week': return addDays(period, n * 7);
+  }
+}
+
+/** Every month a period touches. */
+export function monthsOfPeriod(period: string): string[] {
+  switch (levelOf(period)) {
+    case 'year': return yearMonths(period);
+    case 'quarter': return quarterMonths(`${period.slice(0, 4)}-${String(Number(period[6]) * 3).padStart(2, '0')}`);
+    case 'month': return [period];
+    case 'week': return monthsOfWeek(period);
+  }
+}
+
 export function yearMonths(month: string): string[] {
   const year = month.slice(0, 4);
   return Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
@@ -113,8 +154,12 @@ export function formatWeek(week: string): string {
 }
 
 export function formatPeriod(period: string): string {
-  if (period.length === 4) return period;
-  return period.length === 7 ? formatMonthYear(period) : formatWeek(period);
+  switch (levelOf(period)) {
+    case 'year': return period;
+    case 'quarter': return `${period.slice(5)} ${period.slice(0, 4)}`;
+    case 'month': return formatMonthYear(period);
+    case 'week': return formatWeek(period);
+  }
 }
 
 export function formatMinutes(min: number): string {

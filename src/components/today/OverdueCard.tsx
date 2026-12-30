@@ -1,14 +1,13 @@
-import { useState } from 'react';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import { editGoal, rescheduleGoal } from '../../lib/actions';
 import { formatDoBy, overdueGoals, rescheduleOptions } from '../../lib/doBy';
 import { areaOf } from '../../lib/selectors';
 import { Dot } from '../shared/Controls';
+import { Menu, MenuPage, MenuRow } from '../shared/Menu';
 
 /** Goals past the date chosen for them. Plain gray on purpose: a place to pick a new date, not an alarm. */
 export function OverdueCard({ onOpen }: { onOpen: (id: string) => void }) {
   const { store, today, update } = useMosaic();
-  const [changing, setChanging] = useState<string | null>(null);
   const goals = overdueGoals(store, today);
   if (goals.length === 0) return null;
 
@@ -24,23 +23,19 @@ export function OverdueCard({ onOpen }: { onOpen: (id: string) => void }) {
                 <span className="block text-sm font-medium text-stone-200 break-words">{g.title}</span>
                 <span className="block text-xs text-stone-400">{formatDoBy(g, true)}</span>
               </button>
-              <button type="button" className="btn-quiet !text-xs whitespace-nowrap" aria-expanded={changing === g.id} onClick={() => setChanging(c => (c === g.id ? null : g.id))}>
-                Change date
-              </button>
+              <Menu label={`Change date for ${g.title}`} className="btn-quiet !text-xs whitespace-nowrap" button="Change date">
+                {close => (
+                  <MenuPage label={`New date for ${g.title}`}>
+                    {rescheduleOptions(g, today).map(o => (
+                      <MenuRow key={o.end} label={o.label} onClick={() => { close(); update(s => rescheduleGoal(s, g.id, o.period, o.end)); }} />
+                    ))}
+                    <hr className="border-stone-700 my-1 mx-2" />
+                    <MenuRow label="No date" onClick={() => { close(); update(s => editGoal(s, g.id, { doBy: undefined })); }} />
+                  </MenuPage>
+                )}
+              </Menu>
               <button type="button" className="btn-quiet !text-xs" onClick={() => update(s => editGoal(s, g.id, { status: 'done' }))}>Done</button>
             </div>
-            {changing === g.id && (
-              <div className="flex flex-wrap gap-1.5 pt-2" role="group" aria-label={`New date for ${g.title}`}>
-                {rescheduleOptions(g, today).map(o => (
-                  <button key={o.end} type="button" className="chip chip-off" onClick={() => { setChanging(null); update(s => rescheduleGoal(s, g.id, o.period, o.end)); }}>
-                    {o.label}
-                  </button>
-                ))}
-                <button type="button" className="chip chip-off" onClick={() => { setChanging(null); update(s => editGoal(s, g.id, { doBy: undefined })); }}>
-                  No date
-                </button>
-              </div>
-            )}
           </li>
         ))}
       </ul>

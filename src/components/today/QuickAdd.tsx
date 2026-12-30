@@ -3,14 +3,14 @@ import { useDefaultArea, useMosaic } from '../../hooks/useMosaicStore';
 import { logTask, newId, planTask } from '../../lib/actions';
 import { resolveAreaId, taskParentOptions } from '../../lib/selectors';
 import { weekStart } from '../../lib/dateUtils';
-import { AreaChips, GoalChips, MinutesChips } from '../shared/Controls';
+import { areaDetail, goalDetail, minutesDetail } from '../../lib/choices';
+import { ChoiceMenu, DetailsMenu, DetailsSummary, MenuRow } from '../shared/Menu';
 
 export function QuickAdd({ onLogged }: { onLogged: (id: string) => void }) {
   const { store, today, update } = useMosaic();
   const defaultArea = useDefaultArea();
   const [title, setTitle] = useState('');
   const [picked, setPicked] = useState<string>();
-  const [more, setMore] = useState(false);
   const [priority, setPriority] = useState(false);
   const [estimateMin, setEstimate] = useState<number>();
   const [parentId, setParentId] = useState<string>();
@@ -18,6 +18,12 @@ export function QuickAdd({ onLogged }: { onLogged: (id: string) => void }) {
   const goals = taskParentOptions(store, weekStart(today));
   const parent = goals.find(g => g.id === parentId);
   const areaId = parent ? resolveAreaId(store, parent) : picked ?? defaultArea;
+
+  const estimate = minutesDetail('Estimate', estimateMin, setEstimate);
+  const weekly = goalDetail(store, 'Weekly goal', goals, parentId, id => {
+    setParentId(id);
+    if (!id) setPicked(areaId);
+  });
 
   function add(done: boolean) {
     if (!title.trim()) return;
@@ -30,7 +36,6 @@ export function QuickAdd({ onLogged }: { onLogged: (id: string) => void }) {
     setPriority(false);
     setEstimate(undefined);
     setParentId(undefined);
-    setMore(false);
   }
 
   return (
@@ -43,26 +48,14 @@ export function QuickAdd({ onLogged }: { onLogged: (id: string) => void }) {
         aria-label="New task"
         enterKeyHint="done"
       />
-      <AreaChips value={areaId} onChange={id => { setPicked(id); if (id !== areaId) setParentId(undefined); }} />
-      {more && (
-        <div className="space-y-3 pt-1">
-          <div>
-            <p className="text-xs text-stone-400 mb-1.5">Estimate</p>
-            <MinutesChips label="Estimate" value={estimateMin} onChange={setEstimate} />
-          </div>
-          <GoalChips label="Weekly goal" goals={goals} value={parentId} onChange={id => {
-            setParentId(id);
-            if (!id) setPicked(areaId);
-          }} />
-          <button type="button" aria-pressed={priority} onClick={() => setPriority(p => !p)} className={`chip ${priority ? 'chip-on' : 'chip-off'}`}>
-            <span className={priority ? 'text-amber-400' : ''}>★</span> Priority
-          </button>
-        </div>
-      )}
+      <DetailsSummary parts={[priority && '★ Priority', estimate.value && `about ${estimate.value}`, weekly.value && `Part of ${weekly.value}`]} />
       <div className="flex items-center gap-2">
-        <button type="submit" className="btn btn-main">Add</button>
-        <button type="button" className="btn btn-plain" onClick={() => add(true)}>Did it</button>
-        <button type="button" className="btn-quiet ml-auto" aria-expanded={more} onClick={() => setMore(m => !m)}>{more ? 'Less' : 'More'}</button>
+        <ChoiceMenu detail={areaDetail(store, areaId, id => { setPicked(id); if (id !== areaId) setParentId(undefined); })} />
+        <DetailsMenu details={goals.length > 0 ? [estimate, weekly] : [estimate]}>
+          {close => <MenuRow label="★ Priority" on={priority} onClick={() => { setPriority(p => !p); close(); }} />}
+        </DetailsMenu>
+        <button type="button" className="btn btn-plain !px-3 ml-auto whitespace-nowrap" onClick={() => add(true)}>Did it</button>
+        <button type="submit" className="btn btn-main !px-3.5">Add</button>
       </div>
     </form>
   );

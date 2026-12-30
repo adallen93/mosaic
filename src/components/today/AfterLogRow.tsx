@@ -3,7 +3,8 @@ import type { Task } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import { editTask, setDoneDay } from '../../lib/actions';
 import { addDays } from '../../lib/dateUtils';
-import { MinutesChips } from '../shared/Controls';
+import { minutesDetail } from '../../lib/choices';
+import { ChoiceMenu } from '../shared/Menu';
 
 /** Optional extras right after something is done. Ignoring it changes nothing. */
 export function AfterLogRow({ task, onClose }: { task: Task; onClose: () => void }) {
@@ -14,14 +15,14 @@ export function AfterLogRow({ task, onClose }: { task: Task; onClose: () => void
   useEffect(() => { ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, []);
 
   return (
-    <div ref={ref} className="px-4 pb-3 pt-1 scroll-mb-24 space-y-2" data-testid="after-log">
-      <MinutesChips label="Time it took" value={task.actualMin} onChange={min => update(s => editTask(s, task.id, { actualMin: min }))} />
-      <div className="flex items-center">
+    <div ref={ref} className="px-4 pb-3 pt-1 scroll-mb-24" data-testid="after-log">
+      <div className="flex items-center gap-2">
+        <ChoiceMenu detail={minutesDetail('Time it took', task.actualMin, min => update(s => editTask(s, task.id, { actualMin: min })))} />
         <button
           type="button"
           aria-pressed={yesterday}
           onClick={() => update(s => setDoneDay(s, task.id, yesterday ? today : addDays(today, -1)))}
-          className={`chip ${yesterday ? 'chip-on' : 'chip-off'}`}
+          className={`pill ${yesterday ? '!border-stone-400 !text-stone-100 bg-stone-700' : ''}`}
         >
           Yesterday
         </button>

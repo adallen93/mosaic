@@ -5,11 +5,12 @@ import { deleteGoal, editGoal } from '../../lib/actions';
 import { parentOptions, resolveAreaId } from '../../lib/selectors';
 import { formatPeriod } from '../../lib/dateUtils';
 import { Modal } from './Modal';
-import { DoByPicker } from './DoByPicker';
-import { AreaChips, ConfirmButton, GoalChips } from './Controls';
+import { areaDetail, doByDetail, goalDetail } from '../../lib/choices';
+import { ConfirmButton } from './Controls';
+import { ChoiceField, Dots, Menu, MenuPage, MenuRow } from './Menu';
 
 export function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
-  const { store, update } = useMosaic();
+  const { store, today, update } = useMosaic();
   const startArea = resolveAreaId(store, goal);
   const [title, setTitle] = useState(goal.title);
   const [areaId, setAreaId] = useState(startArea);
@@ -18,7 +19,7 @@ export function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void 
   const [doBy, setDoBy] = useState(goal.doBy);
 
   const linkedTo = store.goals.find(g => g.id === goal.parentId);
-  const options = goal.level === 'year' ? [] : parentOptions(store, goal.period);
+  const options = parentOptions(store, goal.period);
   const parents = linkedTo && !options.includes(linkedTo) ? [linkedTo, ...options] : options;
 
   function pickParent(id: string | undefined) {
@@ -47,34 +48,33 @@ export function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void 
     <Modal onClose={onClose} title={`Goal · ${formatPeriod(goal.period)}`}>
       <form className="space-y-4" onSubmit={e => { e.preventDefault(); if (title.trim()) save(); }}>
         <input className="field" value={title} onChange={e => setTitle(e.target.value)} aria-label="Goal" />
-        <div>
-          <p className="text-xs text-stone-400 mb-1.5">Area</p>
-          <AreaChips value={areaId} onChange={pickArea} />
-          {linkedTo && (
-            <p className="text-xs text-stone-400 mt-2">
-              {parentId === linkedTo.id
-                ? `The color comes from “${linkedTo.title}”. Picking another area unlinks it.`
-                : `No longer linked to “${linkedTo.title}” once saved.`}
-            </p>
-          )}
+        <div className="divide-y divide-stone-800">
+          <ChoiceField detail={areaDetail(store, areaId, pickArea)} />
+          {parents.length > 0 && <ChoiceField detail={goalDetail(store, 'Part of', parents, parentId, pickParent, true)} />}
+          <ChoiceField detail={doByDetail(goal.period, today, doBy, setDoBy)} />
         </div>
-        <GoalChips label="Part of" goals={parents} value={parentId} onChange={pickParent} />
-        <DoByPicker period={goal.period} value={doBy} onChange={setDoBy} />
-        <div className="flex flex-wrap gap-2">
-          {goal.status === 'active' ? (
-            <>
-              <button type="button" className="btn btn-plain" onClick={() => save('done')}>Mark done</button>
-              <button type="button" className="btn btn-plain" onClick={() => save('retired')}>Retire</button>
-            </>
-          ) : (
-            <button type="button" className="btn btn-plain" onClick={() => save('active')}>
-              {goal.status === 'done' ? 'Undo done' : 'Pick it back up'}
-            </button>
-          )}
-        </div>
-        <div className="flex items-center pt-1">
-          <button type="submit" disabled={!title.trim()} className="btn btn-main mr-auto">Save</button>
-          <ConfirmButton label="Delete" confirm="Tap again to delete" onConfirm={() => { update(s => deleteGoal(s, goal.id)); onClose(); }} />
+        {linkedTo && (
+          <p className="text-xs text-stone-400">
+            {parentId === linkedTo.id
+              ? `The color comes from “${linkedTo.title}”. Picking another area unlinks it.`
+              : `No longer linked to “${linkedTo.title}” once saved.`}
+          </p>
+        )}
+        <div className="flex items-center gap-2 pt-1">
+          <button type="submit" disabled={!title.trim()} className="btn btn-main">Save</button>
+          <button type="button" className="btn btn-plain" onClick={() => save(goal.status === 'active' ? 'done' : 'active')}>
+            {goal.status === 'active' ? 'Mark done' : goal.status === 'done' ? 'Undo done' : 'Pick it back up'}
+          </button>
+          <span className="ml-auto">
+            <Menu label="More options" className="pill !px-2.5" button={<Dots />}>
+              {() => (
+                <MenuPage label="Options">
+                  {goal.status === 'active' && <MenuRow label="Retire" sub="Set it aside without finishing" onClick={() => save('retired')} />}
+                  <ConfirmButton role="menuitem" className="pop-row" label="Delete" confirm="Tap again to delete" onConfirm={() => { update(s => deleteGoal(s, goal.id)); onClose(); }} />
+                </MenuPage>
+              )}
+            </Menu>
+          </span>
         </div>
       </form>
     </Modal>

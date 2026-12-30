@@ -13,6 +13,12 @@ describe('do-by choices', () => {
       ['Q1', '2026-03-31'], ['Q2', '2026-06-30'], ['Q3', '2026-09-30'], ['Q4', '2026-12-31'],
     ]);
   });
+  it('gives a quarter its months', () => {
+    expect(doByOptions('2027-Q1').map(o => [o.label, o.end])).toEqual([['Jan', '2027-01-31'], ['Feb', '2027-02-28'], ['Mar', '2027-03-31']]);
+    const g = goal('q', { level: 'quarter', period: '2026-Q4', doBy: '2026-11-30' });
+    expect([formatDoBy(g), formatDoBy(g, true)]).toEqual(['by Nov', 'by Nov 2026']);
+    expect(rescheduleOptions(g, '2026-12-29').map(o => o.label)).toEqual(['Dec', 'Jan', 'Feb', 'Mar']);
+  });
   it('gives a month its weeks, cut to the month', () => {
     // December 2026 starts on a Tuesday and ends on a Thursday.
     expect(ends(doByOptions('2026-12'))).toEqual(['2026-12-05', '2026-12-12', '2026-12-19', '2026-12-26', '2026-12-31']);

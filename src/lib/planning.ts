@@ -1,8 +1,8 @@
 import type { Goal, MosaicStore } from '../types';
-import { addDays, addMonths, dayOfWeek, isMonthEnd, monthOf, weekStart } from './dateUtils';
+import { addDays, addMonths, dayOfWeek, isMonthEnd, monthOf, monthsOfPeriod, quarterOf, shiftPeriod, weekStart } from './dateUtils';
 
 export interface PlanOption {
-  kind: 'week' | 'month';
+  kind: 'week' | 'month' | 'quarter';
   period: string;
   label: string;
 }
@@ -18,8 +18,9 @@ export function isWeekPlanned(store: MosaicStore, week: string): boolean {
   return store.goals.some(g => g.period === week) || store.tasks.some(t => t.parkedWeek === week);
 }
 
-export function isMonthPlanned(store: MosaicStore, month: string): boolean {
-  return store.goals.some(g => g.period === month);
+/** For months and quarters, which have no parking lot. */
+export function isPlanned(store: MosaicStore, period: string): boolean {
+  return store.goals.some(g => g.period === period);
 }
 
 const SATURDAY = 6;
@@ -30,9 +31,9 @@ export function planSuggestions(store: MosaicStore, today: string): PlanSuggesti
   const week = weekStart(today);
   const month = monthOf(today);
   const weekPlanned = isWeekPlanned(store, week);
-  const monthPlanned = isMonthPlanned(store, month);
+  const monthPlanned = isPlanned(store, month);
   const nextWeekPlanned = isWeekPlanned(store, addDays(week, 7));
-  const nextMonthPlanned = isMonthPlanned(store, addMonths(month, 1));
+  const nextMonthPlanned = isPlanned(store, addMonths(month, 1));
 
   const name = (planned: boolean, start: string, revisit: string) => (planned ? revisit : start);
 
@@ -52,6 +53,16 @@ export function planSuggestions(store: MosaicStore, today: string): PlanSuggesti
     kind: 'month', period: addMonths(month, 1),
     label: name(nextMonthPlanned, 'Plan next month', "Adjust next month's plan"),
   };
+  // Quarters are only ever offered in the list, never suggested.
+  const quarter = quarterOf(today);
+  const thisQuarter: PlanOption = {
+    kind: 'quarter', period: quarter,
+    label: name(isPlanned(store, quarter), monthsOfPeriod(quarter)[0] === month ? 'Plan this quarter' : 'Plan the rest of this quarter', "Adjust this quarter's plan"),
+  };
+  const nextQuarter: PlanOption = {
+    kind: 'quarter', period: shiftPeriod(quarter, 1),
+    label: name(isPlanned(store, shiftPeriod(quarter, 1)), 'Plan next quarter', "Adjust next quarter's plan"),
+  };
 
   const main =
     monthEnd && !nextMonthPlanned ? nextMonth
@@ -60,19 +71,19 @@ export function planSuggestions(store: MosaicStore, today: string): PlanSuggesti
     : !nextWeekPlanned && (dow === SATURDAY || (weekPlanned && dow >= 4)) ? nextWeek
     : null;
 
-  return { main, list: [thisWeek, thisMonth, nextWeek, nextMonth].filter(o => o !== main) };
+  return { main, list: [thisWeek, nextWeek, thisMonth, nextMonth, thisQuarter, nextQuarter].filter(o => o !== main) };
 }
 
 /** The month to offer in the gray banner, or null. */
 export function bannerMonth(store: MosaicStore, today: string): string | null {
   const next = addMonths(monthOf(today), 1);
-  const show = isMonthEnd(today) && !isMonthPlanned(store, next) && !store.dismissedBanners.includes(next);
+  const show = isMonthEnd(today) && !isPlanned(store, next) && !store.dismissedBanners.includes(next);
   return show ? next : null;
 }
 
-/** The week or month just before the one being planned. */
+/** The period just before the one being planned. */
 export function previousPeriod(period: string): string {
-  return period.length === 10 ? addDays(period, -7) : addMonths(period, -1);
+  return shiftPeriod(period, -1);
 }
 
 /** Goals from the period before `period` that are still open. */

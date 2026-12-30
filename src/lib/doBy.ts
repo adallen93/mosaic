@@ -1,9 +1,9 @@
 import type { Goal, MosaicStore } from '../types';
-import { addDays, addMonths, formatDisplayDate, formatMonthDay, getDaysInMonth, monthOf, parseDate, weekEnd, weekStart } from './dateUtils';
+import { addDays, formatDisplayDate, formatMonthDay, getDaysInMonth, levelOf, monthsOfPeriod, parseDate, periodOf, shiftPeriod, weekEnd, weekStart } from './dateUtils';
 import { goalProgress } from './selectors';
 
 export interface DoByOption {
-  /** The last day of the quarter, week or day. */
+  /** The last day of the quarter, month, week or day. */
   end: string;
   label: string;
   /** The goal period this belongs to. */
@@ -11,13 +11,18 @@ export interface DoByOption {
 }
 
 const weekday = (date: string) => parseDate(date).toLocaleDateString('en-US', { weekday: 'short' });
+const shortMonth = (date: string) => parseDate(date).toLocaleDateString('en-US', { month: 'short' });
 
-/** Quarters of a year, weeks of a month (cut to fit it), or days of a week. */
+/** Quarters of a year, months of a quarter, weeks of a month (cut to fit it), or days of a week. */
 export function doByOptions(period: string): DoByOption[] {
-  if (period.length === 4) {
+  const level = levelOf(period);
+  if (level === 'year') {
     return ['03-31', '06-30', '09-30', '12-31'].map((end, i) => ({ end: `${period}-${end}`, label: `Q${i + 1}`, period }));
   }
-  if (period.length === 10) {
+  if (level === 'quarter') {
+    return monthsOfPeriod(period).map(m => ({ end: getDaysInMonth(m).at(-1)!, label: shortMonth(m), period }));
+  }
+  if (level === 'week') {
     return Array.from({ length: 7 }, (_, i) => addDays(period, i)).map(end => ({ end, label: weekday(end), period }));
   }
   const days = getDaysInMonth(period);
@@ -35,15 +40,16 @@ export function openDoByOptions(period: string, today: string, chosen?: string):
   return doByOptions(period).filter(o => o.end >= today || o.end === chosen);
 }
 
-/** 'by Q3', 'by Dec 12' or 'by Thu'. In full, 'by Q3 2026' or 'by Thu, Dec 31', for use outside its period. */
+/** 'by Q3', 'by Nov', 'by Dec 12' or 'by Thu'. In full, 'by Q3 2026' or 'by Thu, Dec 31', for use outside its period. */
 export function formatDoBy(goal: Goal, full = false): string | null {
   if (!goal.doBy) return null;
   if (goal.level === 'year') return `by Q${Math.ceil(Number(goal.doBy.slice(5, 7)) / 3)}${full ? ` ${goal.period}` : ''}`;
+  if (goal.level === 'quarter') return `by ${shortMonth(goal.doBy)}${full ? ` ${goal.doBy.slice(0, 4)}` : ''}`;
   if (goal.level === 'month') return `by ${formatMonthDay(goal.doBy)}`;
   return `by ${full ? formatDisplayDate(goal.doBy) : weekday(goal.doBy)}`;
 }
 
-/** Open goals whose chosen quarter, week or day has ended. Goals without one are never here. */
+/** Open goals whose chosen quarter, month, week or day has ended. Goals without one are never here. */
 export function overdueGoals(store: MosaicStore, today: string): Goal[] {
   return store.goals
     .filter(g => g.status === 'active' && g.doBy !== undefined && g.doBy < today && goalProgress(store, g, today).value !== 1)
@@ -52,9 +58,9 @@ export function overdueGoals(store: MosaicStore, today: string): Goal[] {
 
 /** New dates for an overdue goal: what's left of its period (or the current one), then the next period. */
 export function rescheduleOptions(goal: Goal, today: string): DoByOption[] {
-  const current = goal.level === 'year' ? today.slice(0, 4) : goal.level === 'month' ? monthOf(today) : weekStart(today);
+  const current = periodOf(goal.level, today);
   const base = goal.period > current ? goal.period : current;
-  const next = goal.level === 'year' ? String(Number(base) + 1) : goal.level === 'month' ? addMonths(base, 1) : addDays(base, 7);
+  const next = shiftPeriod(base, 1);
   const later = doByOptions(next).map(o => ({
     ...o,
     label: goal.level === 'year' ? `${o.label} ${next}` : goal.level === 'week' ? formatDisplayDate(o.end) : o.label,

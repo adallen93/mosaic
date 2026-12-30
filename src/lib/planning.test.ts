@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bannerMonth, openGoalsBefore, planSuggestions, yearsToPlan } from './planning';
 import { bringAlong, dismissBanner } from './actions';
 import { areaOf, goalProgress, parentOptions, parkedTasks } from './selectors';
+import { levelOf, monthsOfPeriod, periodOf, shiftPeriod } from './dateUtils';
 import { goal, store, task } from './testUtils';
 
 const labels = (s: ReturnType<typeof store>, today: string) => {
@@ -59,9 +60,9 @@ describe('main card and quiet list', () => {
       const { main, list } = planSuggestions(store(), today);
       expect(main).not.toBeNull();
       const offered = [...list, main!];
-      expect(offered).toHaveLength(4);
+      expect(offered).toHaveLength(6);
       for (const o of offered) {
-        const end = o.kind === 'month' ? `${o.period}-31` : (() => {
+        const end = o.kind !== 'week' ? `${monthsOfPeriod(o.period).at(-1)}-31` : (() => {
           const [y, m, d] = o.period.split('-').map(Number);
           const e = new Date(y, m - 1, d + 6);
           return `${e.getFullYear()}-${String(e.getMonth() + 1).padStart(2, '0')}-${String(e.getDate()).padStart(2, '0')}`;
@@ -98,6 +99,44 @@ describe('parents and years', () => {
   it('adds next year in December only', () => {
     expect(yearsToPlan('2026-12-01')).toEqual(['2026', '2027']);
     expect(yearsToPlan('2026-11-30')).toEqual(['2026']);
+  });
+});
+
+describe('quarters', () => {
+  const y = goal('y', { level: 'year', period: '2027', areaId: 'learning' });
+  const q = goal('q', { level: 'quarter', period: '2027-Q1', parentId: 'y' });
+
+  it('are told apart from months and step across years', () => {
+    expect(['2026', '2026-Q4', '2026-12', '2026-12-27'].map(levelOf)).toEqual(['year', 'quarter', 'month', 'week']);
+    expect(periodOf('quarter', '2026-12-31')).toBe('2026-Q4');
+    expect(periodOf('quarter', '2027-01-01')).toBe('2027-Q1');
+    expect(shiftPeriod('2026-Q4', 1)).toBe('2027-Q1');
+    expect(shiftPeriod('2027-Q1', -1)).toBe('2026-Q4');
+    expect(monthsOfPeriod('2026-Q4')).toEqual(['2026-10', '2026-11', '2026-12']);
+  });
+  it('are offered but never suggested', () => {
+    expect(labels(store(), '2026-12-29').list).toEqual(expect.arrayContaining(['Plan the rest of this quarter', 'Plan next quarter']));
+    expect(labels(store({ goals: [q] }), '2027-01-14').list).toContain("Adjust this quarter's plan");
+    expect(labels(store(), '2027-01-14').list).toContain('Plan this quarter');
+  });
+  it('hold monthly goals, and sit under yearly ones', () => {
+    const s = store({ goals: [y, q, goal('q2', { level: 'quarter', period: '2027-Q2' })] });
+    expect(parentOptions(s, '2027-03').map(g => g.id)).toEqual(['q', 'y']);
+    expect(parentOptions(s, '2027-Q1').map(g => g.id)).toEqual(['y']);
+    expect(parentOptions(s, '2027-01-10')).toEqual([]);
+  });
+  it('pass color down and progress up', () => {
+    const s = store({ goals: [y, q, goal('m1', { level: 'month', period: '2027-01', parentId: 'q', status: 'done' }), goal('m2', { level: 'month', period: '2027-02', parentId: 'q' })] });
+    expect(areaOf(s, s.goals[2]).id).toBe('learning');
+    expect(goalProgress(s, y, '2027-02-01').value).toBe(0.5);
+  });
+  it('keep a monthly goal linked while it stays in the quarter', () => {
+    const s = store({ goals: [y, { ...q }, goal('m', { level: 'month', period: '2027-02', parentId: 'q' })] });
+    bringAlong(s, 'm', '2027-03');
+    expect(s.goals[2].parentId).toBe('q');
+    bringAlong(s, 'm', '2027-04');
+    expect(s.goals[2].parentId).toBeUndefined();
+    expect(areaOf(s, s.goals[2]).id).toBe('learning');
   });
 });
 

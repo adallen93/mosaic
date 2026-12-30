@@ -1,5 +1,5 @@
-import type { Area, Goal, MosaicStore, Task } from '../types';
-import { daysBetween, addDays, monthOf, monthsOfWeek, weekStart } from './dateUtils';
+import type { Area, Goal, GoalLevel, MosaicStore, Task } from '../types';
+import { daysBetween, addDays, levelOf, monthsOfPeriod, weekStart } from './dateUtils';
 
 export const ROLL_DAYS = 7;
 
@@ -80,16 +80,19 @@ export function goalsFor(store: MosaicStore, period: string): Goal[] {
   return store.goals.filter(g => g.period === period);
 }
 
+/** The levels a goal can link up to, nearest first. */
+const PARENT_LEVELS: Record<GoalLevel, GoalLevel[]> = { week: ['month'], month: ['quarter', 'year'], quarter: ['year'], year: [] };
+
 /** Whether a goal for `parentPeriod` can hold one for `childPeriod`. */
 export function periodCovers(parentPeriod: string, childPeriod: string): boolean {
-  if (childPeriod.length === 10) return monthsOfWeek(childPeriod).includes(parentPeriod);
-  return parentPeriod === childPeriod.slice(0, 4);
+  return PARENT_LEVELS[levelOf(childPeriod)].includes(levelOf(parentPeriod))
+    && monthsOfPeriod(childPeriod).some(m => monthsOfPeriod(parentPeriod).includes(m));
 }
 
-/** Goals one level up that a goal for `period` can link to. */
+/** Goals that a goal for `period` can link to, nearest level first. */
 export function parentOptions(store: MosaicStore, period: string): Goal[] {
-  const level = period.length === 10 ? 'month' : 'year';
-  return store.goals.filter(g => g.level === level && g.status !== 'retired' && periodCovers(g.period, period));
+  return PARENT_LEVELS[levelOf(period)].flatMap(level =>
+    store.goals.filter(g => g.level === level && g.status !== 'retired' && periodCovers(g.period, period)));
 }
 
 /** Weekly goals a task can link to, always including the one it already has. */
@@ -179,6 +182,5 @@ export function hasOwnData(store: MosaicStore): boolean {
 
 /** Whether a goal belongs to any part of the given months. */
 export function goalInMonths(goal: Goal, months: string[]): boolean {
-  if (goal.period.length === 10) return monthsOfWeek(goal.period).some(m => months.includes(m));
-  return months.some(m => monthOf(m).startsWith(goal.period));
+  return monthsOfPeriod(goal.period).some(m => months.includes(m));
 }

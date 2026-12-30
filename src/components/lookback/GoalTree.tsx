@@ -9,13 +9,16 @@ import { Dot } from '../shared/Controls';
 import { GoalEditor } from '../shared/GoalEditor';
 import { ProgressBar } from '../shared/ProgressBar';
 
+const LEVELS = ['quarter', 'month', 'week'];
 const byPeriod = (a: Goal, b: Goal) => a.period.localeCompare(b.period);
 
 function GoalNode({ goal, depth, onEdit }: { goal: Goal; depth: number; onEdit: (id: string) => void }) {
   const { store, update } = useMosaic();
   const [open, setOpen] = useState(false);
-  const children = depth < 3 ? store.goals.filter(g => g.parentId === goal.id).sort(byPeriod) : [];
-  const period = goal.level === 'month' ? monthName(goal.period) : goal.level === 'week' ? formatPeriod(goal.period) : null;
+  const children = depth < 4
+    ? store.goals.filter(g => g.parentId === goal.id).sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || byPeriod(a, b))
+    : [];
+  const period = goal.level === 'month' ? monthName(goal.period) : goal.level === 'year' ? null : formatPeriod(goal.period);
   const when = [period, goal.status === 'active' && formatDoBy(goal)].filter(Boolean).join(' · ');
 
   return (
@@ -70,7 +73,7 @@ export function GoalTree({ months }: { months: string[] }) {
   const yearly = store.goals.filter(g => g.period === year).sort((a, b) => Number(a.status === 'retired') - Number(b.status === 'retired'));
   const unlinked = store.goals
     .filter(g => g.level !== 'year' && !store.goals.some(p => p.id === g.parentId) && goalInMonths(g, months))
-    .sort((a, b) => a.level.localeCompare(b.level) || byPeriod(a, b));
+    .sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || byPeriod(a, b));
   const goal = store.goals.find(g => g.id === editing);
 
   return (

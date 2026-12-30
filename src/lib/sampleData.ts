@@ -1,7 +1,7 @@
 import type { Goal, MosaicStore, Task } from '../types';
 import { defaultAreas } from '../constants';
 import { doByOptions } from './doBy';
-import { addDays, addMonths, dayOfWeek, monthOf, weekStart } from './dateUtils';
+import { addDays, addMonths, dayOfWeek, monthOf, monthsOfPeriod, quarterOf, weekStart } from './dateUtils';
 
 const WEEKS_BACK = 6;
 
@@ -22,6 +22,14 @@ const MONTH_GOALS: Record<AreaKey, string[]> = {
   personal: ['Run three times a week', 'Build up to a 10K'],
   community: ['Sign up ten garden volunteers', 'Host a block dinner'],
   learning: ['Finish two books', 'Work through the photography course'],
+};
+
+const QUARTER_GOALS: Record<AreaKey, string> = {
+  work: 'Get the first version into real hands',
+  family: 'Two small trips together',
+  personal: 'Build a steady running base',
+  community: 'Pick the plot and gather a crew',
+  learning: 'Make reading a nightly habit',
 };
 
 const WEEK_GOALS: Record<AreaKey, string[]> = {
@@ -100,13 +108,24 @@ export function createSampleStore(today: string): MosaicStore {
     goal({ level: 'year', period: year, title: 'Learn woodworking', areaId: 'learning', status: 'retired' }, `${year}-01-01`);
   }
 
-  // Two monthly goals each. The second one from last month is still open.
+  // One quarterly goal for each quarter, under that area's yearly goal.
+  const areaFor = (monthIndex: number, offset: number) => AREAS[(monthIndex + offset) % AREAS.length];
+  const yearGoal = (year: string, area: AreaKey) => goals.find(g => g.level === 'year' && g.period === year && g.areaId === area);
+  for (const quarter of new Set(months.map(quarterOf))) {
+    const area = areaFor(months.findLastIndex(m => quarterOf(m) === quarter), 0);
+    goal({
+      level: 'quarter', period: quarter, title: QUARTER_GOALS[area], areaId: area, status: 'active',
+      parentId: yearGoal(quarter.slice(0, 4), area)?.id,
+    }, monthsOfPeriod(quarter)[0] + '-01');
+  }
+
+  // Two monthly goals each, under a quarterly goal where one fits. The second one from last month is still open.
   months.forEach((month, i) => {
     [0, 2].forEach((offset, slot) => {
-      const area = AREAS[(i + offset) % AREAS.length];
+      const area = areaFor(i, offset);
       const past = month < monthOf(today);
       const stillOpen = slot === 1 && month === addMonths(monthOf(today), -1);
-      const parent = goals.find(g => g.level === 'year' && g.period === month.slice(0, 4) && g.areaId === area);
+      const parent = goals.find(g => g.period === quarterOf(month) && g.areaId === area) ?? yearGoal(month.slice(0, 4), area);
       goal({
         level: 'month', period: month, title: MONTH_GOALS[area][i % 2], areaId: area,
         status: past && !stillOpen ? 'done' : 'active', parentId: parent?.id,
