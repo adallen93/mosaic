@@ -3,7 +3,7 @@
 Goals and days, in color. A low-friction planning app, and a sibling to [habitat](https://github.com/adallen93/habitat).
 
 - **Today**: add tasks, check them off, or log something you already did.
-- **Ahead**: one suggested next plan, plus weekly, monthly, quarterly and yearly goals.
+- **Ahead**: one suggested next plan, plus weekly, monthly, quarterly and yearly goals. A goal can track a number, like 25 books, and linked goals count toward it.
 - **Look back**: a color calendar, area balance and goal progress.
 
 ## Run it

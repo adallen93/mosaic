@@ -1,16 +1,18 @@
 import type { Goal } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import { tint } from '../../lib/color';
+import { countOf, formatCount } from '../../lib/counts';
 import { areaOf, goalProgress } from '../../lib/selectors';
 
-/** Progress from linked items, always with the count beside it. Nothing linked means no bar. */
+/** Progress toward a goal's number, or from its linked items, always in words too. Nothing to go by means no bar. */
 export function ProgressBar({ goal }: { goal: Goal }) {
   const { store, today } = useMosaic();
   const { value, done, total } = goalProgress(store, goal, today);
-  if (value === null) return null;
+  const tracked = countOf(store, goal);
+  if (value === null) return tracked && <span className="block text-xs text-stone-400">{formatCount(tracked)}</span>;
   const percent = Math.round(value * 100);
   const noun = goal.level === 'week' ? 'task' : 'goal';
-  const count = total === 0 ? 'Done' : `${done} of ${total} linked ${noun}${total === 1 ? '' : 's'} done`;
+  const count = tracked ? formatCount(tracked) : total === 0 ? 'Done' : `${done} of ${total} linked ${noun}${total === 1 ? '' : 's'} done`;
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
       <div

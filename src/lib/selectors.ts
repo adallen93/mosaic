@@ -1,4 +1,5 @@
 import type { Area, Goal, GoalLevel, MosaicStore, Task } from '../types';
+import { countOf } from './counts';
 import { UNTAGGED } from '../constants';
 import { daysBetween, addDays, levelOf, monthsOfPeriod, weekStart } from './dateUtils';
 
@@ -111,7 +112,10 @@ export interface Progress {
   total: number;
 }
 
-/** Mean of the linked items that count. Retired, let-go and faded items don't. */
+/**
+ * How far along a goal is. One with a target number goes by its count; any other takes the mean of its
+ * linked items. Retired, let-go and faded items are left out.
+ */
 export function goalProgress(store: MosaicStore, goal: Goal, today: string, seen: string[] = []): Progress {
   const values: number[] = [];
   for (const child of store.goals) {
@@ -125,8 +129,10 @@ export function goalProgress(store: MosaicStore, goal: Goal, today: string, seen
     values.push(stage === 'done' ? 1 : 0);
   }
   const mean = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
+  const count = countOf(store, goal);
+  const reached = count?.target ? Math.min(count.total / count.target, 1) : mean;
   return {
-    value: goal.status === 'done' ? 1 : mean,
+    value: goal.status === 'done' ? 1 : reached,
     done: values.filter(v => v === 1).length,
     total: values.length,
   };

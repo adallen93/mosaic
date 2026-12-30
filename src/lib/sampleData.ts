@@ -90,6 +90,15 @@ export function createSampleStore(today: string): MosaicStore {
   const goal = (fields: Pick<Goal, 'level' | 'period' | 'title' | 'areaId' | 'status'> & { parentId?: string }, created: string) => {
     const g: Goal = { id: `sample-g${goals.length + 1}`, ...fields, createdAt: `${created}T08:00:00.000Z`, sample: true };
     if (!g.parentId) delete g.parentId;
+    // The reading goal counts books. What's linked beneath it is about other things, except "Finish two books".
+    if (g.title === YEAR_GOALS.learning) {
+      Object.assign(g, { target: 20, unit: 'books' });
+      g.entries = [];
+      for (let date = addDays(`${g.period}-01-01`, 18); date <= today && date.startsWith(g.period); date = addDays(date, 21)) {
+        g.entries.push({ id: `${g.id}-${date}`, date, amount: 1, sample: true });
+      }
+    } else if (g.title === MONTH_GOALS.learning[0]) Object.assign(g, { target: 2, unit: 'books' });
+    else if (g.areaId === 'learning') g.separate = true;
     goals.push(g);
     return g;
   };

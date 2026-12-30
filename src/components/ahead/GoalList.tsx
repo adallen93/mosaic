@@ -4,6 +4,7 @@ import { useMosaic } from '../../hooks/useMosaicStore';
 import { reorderGoals } from '../../lib/actions';
 import { formatDoBy } from '../../lib/doBy';
 import { areaOf } from '../../lib/selectors';
+import { AddCountButton } from '../shared/Counting';
 import { Dot } from '../shared/Controls';
 import { GoalEditor } from '../shared/GoalEditor';
 import { ProgressBar } from '../shared/ProgressBar';
@@ -31,6 +32,7 @@ export function GoalList({ goals }: { goals: Goal[] }) {
         </span>
         {g.status !== 'active' && <span className="text-xs text-stone-400 mt-0.5">{g.status === 'done' ? 'Done' : 'Retired'}</span>}
       </button>
+      <AddCountButton goal={g} />
       {handle}
     </div>
   );

@@ -8,6 +8,14 @@ export interface Area {
 export type GoalLevel = 'year' | 'quarter' | 'month' | 'week';
 export type GoalStatus = 'active' | 'done' | 'retired';
 
+/** Something added to a goal that tracks a number. */
+export interface CountEntry {
+  id: string;
+  date: string;
+  amount: number;
+  sample?: boolean;
+}
+
 export interface Goal {
   id: string;
   level: GoalLevel;
@@ -21,6 +29,14 @@ export interface Goal {
   status: GoalStatus;
   /** Optional last day to do it by: the end of a quarter, month, week or day inside `period`. */
   doBy?: string;
+  /** What it counts, like 'books'. Without one, it counts what its parent does. */
+  unit?: string;
+  /** How many. Optional even when counting. */
+  target?: number;
+  /** Doesn't count toward its parent, or take its unit. */
+  separate?: boolean;
+  /** Added here directly. See lib/counts.ts for totals. */
+  entries?: CountEntry[];
   createdAt: string;
   sample?: boolean;
 }
@@ -44,6 +60,8 @@ export interface Task {
   priority?: boolean;
   estimateMin?: number;
   actualMin?: number;
+  /** What finishing it adds to a goal that tracks a number. Separate from `parentId`. */
+  counts?: { goalId: string; amount: number };
   /** Logged after the fact. */
   unplanned?: boolean;
   dismissed?: boolean;

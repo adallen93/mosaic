@@ -1,5 +1,6 @@
 import type { Task } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
+import { formatAmount, unitOf } from '../../lib/counts';
 import { areaOf } from '../../lib/selectors';
 import { inkOn, tint } from '../../lib/color';
 import { formatMinutes } from '../../lib/dateUtils';
@@ -19,7 +20,9 @@ export function TaskRow({ task, onToggle, onOpen, children }: Props) {
   const time = task.actualMin !== undefined
     ? formatMinutes(task.actualMin)
     : !done && task.estimateMin !== undefined ? `about ${formatMinutes(task.estimateMin)}` : null;
-  const details = [time, goal?.title].filter(Boolean).join(' · ');
+  const unit = unitOf(store, store.goals.find(g => g.id === task.counts?.goalId));
+  const adds = task.counts && unit && `+${formatAmount(task.counts.amount, unit)}`;
+  const details = [time, adds, goal?.title].filter(Boolean).join(' · ');
 
   return (
     <div className="flex items-center gap-1 pr-2 hover:bg-stone-800/50" data-task={task.title}>

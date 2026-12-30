@@ -2,10 +2,11 @@ import { useState } from 'react';
 import type { Task } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import { deleteTask, editTask, letGo, type TaskFields } from '../../lib/actions';
+import { countableGoals, unitOf } from '../../lib/counts';
 import { goalAreaId, resolveAreaId, taskParentOptions } from '../../lib/selectors';
 import { formatDisplayDate, weekStart } from '../../lib/dateUtils';
 import { Modal } from './Modal';
-import { areaDetail, goalDetail, minutesDetail } from '../../lib/choices';
+import { amountDetail, areaDetail, countTowardDetail, goalDetail, minutesDetail } from '../../lib/choices';
 import { ConfirmButton } from './Controls';
 import { ChoiceField, Dots, Menu, MenuPage, MenuRow } from './Menu';
 
@@ -18,11 +19,21 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
   const [priority, setPriority] = useState(!!task.priority);
   const [estimateMin, setEstimate] = useState(task.estimateMin);
   const [actualMin, setActual] = useState(task.actualMin);
+  const [counts, setCounts] = useState(task.counts);
   const [done, setDone] = useState(!!task.doneDate);
 
   const week = weekStart(task.date ?? task.parkedWeek ?? today);
   const goals = taskParentOptions(store, week, task.parentId);
   const linkedTo = store.goals.find(g => g.id === task.parentId);
+
+  const countable = countableGoals(store, task.doneDate ?? task.date ?? task.parkedWeek ?? today, task.counts?.goalId);
+  const counted = countable.find(g => g.id === counts?.goalId);
+
+  function pickCounted(id: string | undefined) {
+    const goal = countable.find(g => g.id === id);
+    setCounts(goal && { goalId: goal.id, amount: counts?.amount ?? 1 });
+    if (goal && !areaId) setAreaId(resolveAreaId(store, goal));
+  }
 
   function pickGoal(id: string | undefined) {
     setParentId(id);
@@ -45,6 +56,7 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
     if (estimateMin !== task.estimateMin) fields.estimateMin = estimateMin;
     if (actualMin !== task.actualMin) fields.actualMin = actualMin;
     if (done !== !!task.doneDate) fields.doneDate = done ? today : undefined;
+    if (counts?.goalId !== task.counts?.goalId || counts?.amount !== task.counts?.amount) fields.counts = counts;
     if (Object.keys(fields).length) update(s => editTask(s, task.id, fields));
     onClose();
   }
@@ -62,6 +74,8 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
           {goals.length > 0 && <ChoiceField detail={goalDetail(store, 'Weekly goal', goals, parentId, pickGoal)} />}
           <ChoiceField detail={minutesDetail('Time it took', actualMin, setActual)} />
           <ChoiceField detail={minutesDetail('Estimate', estimateMin, setEstimate)} />
+          {countable.length > 0 && <ChoiceField detail={countTowardDetail(store, countable, counts?.goalId, pickCounted)} />}
+          {counts && counted && <ChoiceField detail={amountDetail('How many', unitOf(store, counted)!, counts.amount, n => setCounts({ ...counts, amount: n }))} />}
         </div>
         {linkedTo && (parentId !== linkedTo.id || goalAreaId(store, linkedTo.id)) && (
           <p className="text-xs text-stone-400">

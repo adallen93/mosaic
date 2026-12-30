@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import type { Task } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import { logTask, newId, planTask } from '../../lib/actions';
-import { goalAreaId, taskParentOptions } from '../../lib/selectors';
+import { countableGoals, unitOf } from '../../lib/counts';
+import { goalAreaId, resolveAreaId, taskParentOptions } from '../../lib/selectors';
 import { weekStart } from '../../lib/dateUtils';
-import { areaDetail, goalDetail, minutesDetail } from '../../lib/choices';
+import { amountDetail, areaDetail, countTowardDetail, goalDetail, minutesDetail } from '../../lib/choices';
 import { ChoiceMenu, DetailsMenu, DetailsSummary, MenuRow, Plus } from '../shared/Menu';
 
 export function QuickAdd({ onLogged }: { onLogged: (id: string) => void }) {
@@ -13,6 +15,7 @@ export function QuickAdd({ onLogged }: { onLogged: (id: string) => void }) {
   const [priority, setPriority] = useState(false);
   const [estimateMin, setEstimate] = useState<number>();
   const [parentId, setParentId] = useState<string>();
+  const [counts, setCounts] = useState<Task['counts']>();
 
   const goals = taskParentOptions(store, weekStart(today));
   const parent = goals.find(g => g.id === parentId);
@@ -21,10 +24,19 @@ export function QuickAdd({ onLogged }: { onLogged: (id: string) => void }) {
   const estimate = minutesDetail('Estimate', estimateMin, setEstimate);
   const weekly = goalDetail(store, 'Weekly goal', goals, parentId, setParentId);
 
+  const countable = countableGoals(store, today);
+  const counted = countable.find(g => g.id === counts?.goalId);
+  const toward = countTowardDetail(store, countable, counts?.goalId, id => {
+    const goal = countable.find(g => g.id === id);
+    setCounts(goal && { goalId: goal.id, amount: 1 });
+    if (goal && !areaId) setPicked(resolveAreaId(store, goal));
+  });
+  const amount = counts && counted && amountDetail('How many', unitOf(store, counted)!, counts.amount, n => setCounts({ ...counts, amount: n }));
+
   function add(done: boolean) {
     if (!title.trim()) return;
     const id = newId();
-    const draft = { title, areaId, parentId: parent?.id, priority, estimateMin };
+    const draft = { title, areaId, parentId: parent?.id, priority, estimateMin, counts: counted && counts };
     update(s => (done ? logTask : planTask)(s, draft, today, id));
     if (done) onLogged(id);
     setTitle('');
@@ -32,6 +44,7 @@ export function QuickAdd({ onLogged }: { onLogged: (id: string) => void }) {
     setPriority(false);
     setEstimate(undefined);
     setParentId(undefined);
+    setCounts(undefined);
   }
 
   return (
@@ -44,10 +57,10 @@ export function QuickAdd({ onLogged }: { onLogged: (id: string) => void }) {
         aria-label="New task"
         enterKeyHint="done"
       />
-      <DetailsSummary parts={[priority && '★ Priority', estimate.value && `about ${estimate.value}`, weekly.value && `Part of ${weekly.value}`]} />
+      <DetailsSummary parts={[priority && '★ Priority', estimate.value && `about ${estimate.value}`, weekly.value && `Part of ${weekly.value}`, amount && `Counts as ${amount.value} toward ${toward.value}`]} />
       <div className="flex items-center gap-2">
         <ChoiceMenu detail={areaDetail(store, areaId, id => { setPicked(id); if (goalAreaId(store, parent?.id)) setParentId(undefined); })} />
-        <DetailsMenu icon={<Plus />} details={goals.length > 0 ? [estimate, weekly] : [estimate]}>
+        <DetailsMenu icon={<Plus />} details={[estimate, weekly, toward, ...(amount ? [amount] : [])].filter(d => d.choices.length > 0)}>
           {close => <MenuRow label="★ Priority" on={priority} onClick={() => { setPriority(p => !p); close(); }} />}
         </DetailsMenu>
         <button type="button" className="btn btn-plain !px-3 ml-auto whitespace-nowrap" onClick={() => add(true)}>Did it</button>

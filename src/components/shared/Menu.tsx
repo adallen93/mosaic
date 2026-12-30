@@ -165,13 +165,14 @@ export function MenuRow({ label, sub, color, on, more, onClick }: {
   );
 }
 
-/** The choices for one detail, with a second page for typing minutes. */
-function ChoicePage({ detail, onBack, close }: { detail: Detail; onBack?: () => void; close: () => void }) {
+/** The choices for one detail, with a second page for typing a number. */
+export function ChoicePage({ detail, onBack, close }: { detail: Detail; onBack?: () => void; close: () => void }) {
   const [typing, setTyping] = useState(false);
   const pick = (choice: Choice) => { choice.pick(); close(); };
-  if (typing && detail.setMinutes) {
-    const { setMinutes } = detail;
-    return <MinutesPage label={detail.label} onBack={() => setTyping(false)} onSet={min => { setMinutes(min); close(); }} />;
+  if (detail.page) return detail.page({ onBack, close });
+  if (typing && detail.other) {
+    const { pick: pickOther, ...other } = detail.other;
+    return <NumberPage label={detail.label} {...other} onBack={() => setTyping(false)} onSet={n => { pickOther(n); close(); }} />;
   }
   const groups = [...new Set(detail.choices.map(c => c.group))];
   return (
@@ -184,7 +185,7 @@ function ChoicePage({ detail, onBack, close }: { detail: Detail; onBack?: () => 
           ))}
         </div>
       ))}
-      {detail.setMinutes && <MenuRow label="Other" more onClick={() => setTyping(true)} />}
+      {detail.other && <MenuRow label="Other" more onClick={() => setTyping(true)} />}
       {detail.clear && detail.value && (
         <>
           <hr className="border-stone-700 my-1 mx-2" />
@@ -195,30 +196,32 @@ function ChoicePage({ detail, onBack, close }: { detail: Detail; onBack?: () => 
   );
 }
 
-function MinutesPage({ label, onBack, onSet }: { label: string; onBack: () => void; onSet: (min: number) => void }) {
+function NumberPage({ label, unit, whole, onBack, onSet }: { label: string; unit: string; whole?: boolean; onBack: () => void; onSet: (n: number) => void }) {
   const [text, setText] = useState('');
-  const min = Math.round(Number(text));
+  const n = whole ? Math.round(Number(text)) : Number(text);
+  const valid = n > 0 && Number.isFinite(n);
   return (
-    <MenuPage key="minutes" label={label} onBack={onBack}>
+    <MenuPage key="number" label={label} onBack={onBack}>
       {/* Not a form: this can sit inside one. */}
       <div className="flex items-center gap-2 px-2 pb-2">
         <input
           type="number"
-          inputMode="numeric"
-          min={1}
+          inputMode={whole ? 'numeric' : 'decimal'}
+          min={0}
+          step="any"
           ref={el => el?.focus({ preventScroll: true })}
-          aria-label={`${label} in minutes`}
+          aria-label={`${label} in ${unit}`}
           value={text}
           onChange={e => setText(e.target.value)}
           onKeyDown={e => {
             if (e.key !== 'Enter') return;
             e.preventDefault();
-            if (min > 0) onSet(min);
+            if (valid) onSet(n);
           }}
           className="field !w-20 !py-2"
         />
-        <span className="text-xs text-stone-400">min</span>
-        <button type="button" disabled={!(min > 0)} className="btn btn-main !px-3 !py-2 ml-auto" onClick={() => onSet(min)}>Set</button>
+        <span className="text-xs text-stone-400 truncate max-w-28">{unit}</span>
+        <button type="button" disabled={!valid} className="btn btn-main !px-3 !py-2 ml-auto" onClick={() => onSet(n)}>Set</button>
       </div>
     </MenuPage>
   );

@@ -3,7 +3,7 @@ import type { Goal } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import type { PlanOption } from '../../lib/planning';
 import { openGoalsBefore, previousPeriod } from '../../lib/planning';
-import { bringAlong, parkTask, reorderTasks, reparkTask, setReflection } from '../../lib/actions';
+import { bringAlong, parkTask, putBack, reorderTasks, reparkTask, setReflection } from '../../lib/actions';
 import { areaBalance, areaOf, goalsFor, parkedTasks } from '../../lib/selectors';
 import { formatMonthYear, formatPeriod, formatWeek, levelOf, monthName, monthsOfPeriod, periodOf, weekEnd } from '../../lib/dateUtils';
 import { areaDetail } from '../../lib/choices';
@@ -153,10 +153,8 @@ function OpenGoals({ option, heading }: { option: PlanOption; heading: string })
   const open = openGoalsBefore(store, option.period);
   if (open.length + moved.length === 0) return null;
 
-  function putBack(original: Goal) {
-    update(s => {
-      s.goals = s.goals.map(g => (g.id === original.id ? { ...g, period: original.period, areaId: original.areaId, parentId: original.parentId, doBy: original.doBy } : g));
-    });
+  function undo(original: Goal) {
+    update(s => putBack(s, original));
     setMoved(list => list.filter(g => g.id !== original.id));
   }
 
@@ -171,7 +169,7 @@ function OpenGoals({ option, heading }: { option: PlanOption; heading: string })
               <Dot color={areaOf(store, g).color} />
               <span className={`flex-1 min-w-0 text-sm break-words ${isMoved ? 'text-stone-400' : 'text-stone-200'}`}>{g.title}</span>
               {isMoved
-                ? <button type="button" className="btn-quiet !text-xs" onClick={() => putBack(g)}>Put back</button>
+                ? <button type="button" className="btn-quiet !text-xs" onClick={() => undo(g)}>Put back</button>
                 : (
                   <button type="button" className="btn-quiet !text-xs" onClick={() => {
                     setMoved(list => [...list, g]);

@@ -4,11 +4,13 @@ import { useMosaic } from '../../hooks/useMosaicStore';
 import { editTask, letGo, moveToDay, reorderGoals, reorderTasks } from '../../lib/actions';
 import { areaOf, goalProgress, goalsFor, parkedTasks, tasksInStage, todayTasks } from '../../lib/selectors';
 import { formatLongDate, weekStart } from '../../lib/dateUtils';
+import { AddCountButton } from '../shared/Counting';
 import { Dot } from '../shared/Controls';
 import { Sortable } from '../shared/Sortable';
 import { TaskRow } from '../shared/TaskRow';
 import { TaskEditor } from '../shared/TaskEditor';
 import { GoalEditor } from '../shared/GoalEditor';
+import { countOf, formatCount } from '../../lib/counts';
 import { formatDoBy } from '../../lib/doBy';
 import { OverdueCard } from './OverdueCard';
 import { QuickAdd } from './QuickAdd';
@@ -102,17 +104,22 @@ export function TodayTab() {
           <Sortable items={goals} onReorder={ids => update(s => reorderGoals(s, ids))} className="divide-y divide-stone-800">
             {(g, handle) => {
               const p = goalProgress(store, g, today);
+              const count = countOf(store, g);
               return (
                 <div className="flex items-center gap-1 pr-2 hover:bg-stone-800/50">
                   <button type="button" onClick={() => setEditingGoal(g.id)} className="flex-1 min-w-0 flex items-center gap-2.5 pl-4 pr-2 py-2.5 text-left text-sm font-medium text-stone-200 cursor-pointer">
                     <Dot color={areaOf(store, g).color} />
-                    <span className="flex-1 min-w-0 break-words">{g.title}</span>
+                    <span className="flex-1 min-w-0 break-words">
+                      {g.title}
+                      {count && <span className="block text-xs font-normal text-stone-400">{formatCount(count)}</span>}
+                    </span>
                     <span className="text-xs font-normal text-stone-400 whitespace-nowrap">
                       {g.status === 'done'
                         ? <span aria-label="done">✓</span>
-                        : [formatDoBy(g), p.total > 0 && `${p.done}/${p.total}`].filter(Boolean).join(' · ')}
+                        : [formatDoBy(g), !count && p.total > 0 && `${p.done}/${p.total}`].filter(Boolean).join(' · ')}
                     </span>
                   </button>
+                  <AddCountButton goal={g} />
                   {handle}
                 </div>
               );

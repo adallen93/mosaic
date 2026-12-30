@@ -2,6 +2,7 @@
 // Any change to a sample record makes it the user's own.
 import type { Goal, GoalLevel, MosaicStore, Task } from '../types';
 import { MAX_AREAS, MIN_AREAS } from '../constants';
+import { countEntries, countsUp, sameUnit, unitOf } from './counts';
 import { activeAreas, goalAreaId, periodCovers, resolveAreaId } from './selectors';
 
 export function newId(): string {
@@ -57,13 +58,14 @@ function toTop(store: MosaicStore, task: Task): void {
   store.tasks = [task, ...store.tasks.filter(t => t !== task)];
 }
 
-export type TaskDraft = Pick<Task, 'title' | 'areaId' | 'parentId' | 'priority' | 'estimateMin'>;
+export type TaskDraft = Pick<Task, 'title' | 'areaId' | 'parentId' | 'priority' | 'estimateMin' | 'counts'>;
 
 export function addTask(store: MosaicStore, draft: TaskDraft, when: Partial<Task>, id = newId()): void {
   const task: Task = { id, title: draft.title.trim(), areaId: draft.areaId, createdAt: new Date().toISOString() };
   if (draft.parentId) task.parentId = draft.parentId;
   if (draft.priority) task.priority = true;
   if (draft.estimateMin) task.estimateMin = draft.estimateMin;
+  if (draft.counts) task.counts = draft.counts;
   task.areaId = resolveAreaId(store, task);
   store.tasks.push(Object.assign(task, when));
   if (task.priority) toTop(store, task);
@@ -82,7 +84,7 @@ export function parkTask(store: MosaicStore, draft: TaskDraft, week: string): vo
   addTask(store, draft, { parkedWeek: week });
 }
 
-export type TaskFields = Partial<Pick<Task, 'title' | 'areaId' | 'parentId' | 'priority' | 'estimateMin' | 'actualMin' | 'doneDate'>>;
+export type TaskFields = Partial<Pick<Task, 'title' | 'areaId' | 'parentId' | 'priority' | 'estimateMin' | 'actualMin' | 'doneDate' | 'counts'>>;
 
 export function editTask(store: MosaicStore, id: string, fields: TaskFields): void {
   const task = store.tasks.find(t => t.id === id);
@@ -91,6 +93,7 @@ export function editTask(store: MosaicStore, id: string, fields: TaskFields): vo
   const { areaId, parentId, ...rest } = fields;
   const link = 'areaId' in fields || 'parentId' in fields ? linkFields(store, task, { ...('areaId' in fields && { areaId }), ...('parentId' in fields && { parentId }) }) : {};
   patch(task, { ...rest, ...link });
+  if (!task.doneDate) removeCount(store, id);
 }
 
 /** Moves a completion to another day. Something logged after the fact moves entirely. */
@@ -118,13 +121,49 @@ export function reparkTask(store: MosaicStore, id: string, week: string): void {
 
 export function deleteTask(store: MosaicStore, id: string): void {
   store.tasks = store.tasks.filter(t => t.id !== id);
+  removeCount(store, id);
+}
+
+// ---- Counting ----
+
+export function addCount(store: MosaicStore, goalId: string, amount: number, day: string): void {
+  const goal = store.goals.find(g => g.id === goalId);
+  if (!goal || !(amount > 0) || !Number.isFinite(amount)) return;
+  patch(goal, { entries: [...(goal.entries ?? []), { id: newId(), date: day, amount }] });
+}
+
+/** Takes back one addition, along with any copy of it. */
+export function removeCount(store: MosaicStore, entryId: string): void {
+  for (const goal of store.goals) {
+    if (goal.entries?.some(e => e.id === entryId)) patch(goal, { entries: goal.entries.filter(e => e.id !== entryId) });
+  }
+}
+
+/** Before a goal leaves its parent for good, the parent keeps a copy of what it added. Totals skip repeats. */
+function leaveCountBehind(store: MosaicStore, goal: Goal): void {
+  const parent = store.goals.find(g => g.id === goal.parentId);
+  if (!parent || !countsUp(store, goal)) return;
+  const own = parent.entries ?? [];
+  const added = countEntries(store, goal)
+    .filter(e => !own.some(o => o.id === e.id))
+    .map(({ id, date, amount, sample }) => ({ id, date, amount, ...(sample && { sample }) }));
+  if (added.length) parent.entries = [...own, ...added];
+}
+
+/** The unit a goal needs of its own to go on counting without its parent. */
+function unitAlone(store: MosaicStore, goal: Goal): { unit?: string } {
+  if (goal.unit) return {};
+  const unit = unitOf(store, goal);
+  return unit && (goal.target !== undefined || countEntries(store, goal).length > 0) ? { unit } : {};
 }
 
 // ---- Goals ----
 
+export type CountFields = Pick<Goal, 'unit' | 'target' | 'separate'>;
+
 export function addGoal(
   store: MosaicStore,
-  draft: { level: GoalLevel; period: string; title: string; areaId: string; parentId?: string; doBy?: string },
+  draft: { level: GoalLevel; period: string; title: string; areaId: string; parentId?: string; doBy?: string } & CountFields,
 ): void {
   const goal: Goal = {
     id: newId(), level: draft.level, period: draft.period, title: draft.title.trim(),
@@ -132,6 +171,9 @@ export function addGoal(
   };
   if (draft.parentId) goal.parentId = draft.parentId;
   if (draft.doBy) goal.doBy = draft.doBy;
+  if (draft.unit) goal.unit = draft.unit;
+  if (draft.target) goal.target = draft.target;
+  if (draft.separate) goal.separate = true;
   goal.areaId = resolveAreaId(store, goal);
   store.goals.push(goal);
 }
@@ -139,17 +181,31 @@ export function addGoal(
 export function editGoal(
   store: MosaicStore,
   id: string,
-  fields: Partial<Pick<Goal, 'title' | 'areaId' | 'parentId' | 'status' | 'doBy'>>,
+  fields: Partial<Pick<Goal, 'title' | 'areaId' | 'parentId' | 'status' | 'doBy' | keyof CountFields>>,
 ): void {
   const goal = store.goals.find(g => g.id === id);
   if (!goal) return;
   const { areaId, parentId, ...rest } = fields;
   const link = 'areaId' in fields || 'parentId' in fields ? linkFields(store, goal, { ...('areaId' in fields && { areaId }), ...('parentId' in fields && { parentId }) }) : {};
-  patch(goal, { ...rest, ...link });
+  const moves = 'parentId' in link && link.parentId !== goal.parentId;
+  const alone = moves && !('unit' in fields) ? unitAlone(store, goal) : {};
+  if (fields.unit && goal.unit) renameUnit(store, goal, goal.unit, fields.unit);
+  patch(goal, { ...rest, ...link, ...alone });
 }
 
-/** Removes a goal. Items linked to it stay, unlinked, with the color they had. */
+/** Goals that share a unit but have it written down themselves follow along when it is renamed. */
+function renameUnit(store: MosaicStore, goal: Goal, old: string, unit: string, seen: string[] = []): void {
+  for (const child of store.goals) {
+    if (child.parentId !== goal.id || child.separate || seen.includes(child.id)) continue;
+    if (child.unit && !sameUnit(child.unit, old)) continue;
+    renameUnit(store, child, old, unit, [...seen, goal.id]);
+    if (child.unit) child.unit = unit;
+  }
+}
+
+/** Removes a goal. Items linked to it stay, unlinked, with the color they had. What it counted stays in the goal above. */
 export function deleteGoal(store: MosaicStore, id: string): void {
+  store.goals.filter(g => g.id === id).forEach(g => leaveCountBehind(store, g));
   removeGoals(store, g => g.id === id);
 }
 
@@ -157,8 +213,15 @@ function removeGoals(store: MosaicStore, gone: (g: Goal) => boolean): void {
   const ids = new Set(store.goals.filter(gone).map(g => g.id));
   const orphans = [...store.goals, ...store.tasks].filter(x => x.parentId && ids.has(x.parentId));
   const areas = orphans.map(x => resolveAreaId(store, x));
+  const units = orphans.map(x => ('level' in x ? unitAlone(store, x) : {}));
+  for (const task of store.tasks) {
+    if (!task.counts || !ids.has(task.counts.goalId)) continue;
+    const goal = store.goals.find(g => g.id === task.counts!.goalId)!;
+    if (countsUp(store, goal) && !ids.has(goal.parentId!)) task.counts = { ...task.counts, goalId: goal.parentId! };
+    else delete task.counts;
+  }
   orphans.forEach((x, i) => {
-    x.areaId = areas[i];
+    Object.assign(x, units[i], { areaId: areas[i] });
     delete x.parentId;
   });
   store.goals = store.goals.filter(g => !ids.has(g.id));
@@ -170,7 +233,16 @@ export function bringAlong(store: MosaicStore, id: string, period: string): void
   if (!goal) return;
   const parent = store.goals.find(g => g.id === goal.parentId);
   const keepsParent = parent !== undefined && periodCovers(parent.period, period);
-  patch(goal, keepsParent ? { period, doBy: undefined } : { period, doBy: undefined, areaId: resolveAreaId(store, goal), parentId: undefined });
+  if (keepsParent) return patch(goal, { period, doBy: undefined });
+  leaveCountBehind(store, goal);
+  patch(goal, { period, doBy: undefined, areaId: resolveAreaId(store, goal), ...unitAlone(store, goal), parentId: undefined });
+}
+
+/** Undoes bringing a goal along, given how it was before. */
+export function putBack(store: MosaicStore, original: Goal): void {
+  const { period, areaId, parentId, doBy, unit } = original;
+  const goal = store.goals.find(g => g.id === original.id);
+  if (goal) patch(goal, { period, areaId, parentId, doBy, unit });
 }
 
 /** Gives a goal a new do-by date, moving it along when that date is in another period. */
@@ -206,6 +278,7 @@ export function setArchived(store: MosaicStore, id: string, archived: boolean): 
 export function clearSample(store: MosaicStore): void {
   store.tasks = store.tasks.filter(t => !t.sample);
   removeGoals(store, g => g.sample === true);
+  for (const goal of store.goals) if (goal.entries) goal.entries = goal.entries.filter(e => !e.sample);
   for (const month of Object.keys(store.reflections)) {
     if (store.reflections[month].sample) delete store.reflections[month];
   }
