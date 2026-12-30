@@ -54,9 +54,10 @@ function Pop({ anchor, onClose, children }: { anchor: HTMLElement; onClose: () =
       const bottom = top + (window.visualViewport?.height ?? window.innerHeight);
       const below = bottom - at.bottom - GAP - EDGE;
       const above = at.top - top - GAP - EDGE;
-      pop.style.maxHeight = '';
-      const down = pop.offsetHeight <= below || below >= above;
-      const height = Math.min(pop.offsetHeight, Math.max(down ? below : above, 120));
+      // Its full height, read without lifting the limit, which would lose the place in a scrolled list.
+      const full = pop.scrollHeight + pop.offsetHeight - pop.clientHeight;
+      const down = full <= below || below >= above;
+      const height = Math.min(full, Math.max(down ? below : above, 120));
       pop.style.maxHeight = `${height}px`;
       pop.style.top = `${down ? at.bottom + GAP : at.top - GAP - height}px`;
       pop.style.left = `${Math.max(EDGE, Math.min(at.left, document.documentElement.clientWidth - pop.offsetWidth - EDGE))}px`;
@@ -66,12 +67,14 @@ function Pop({ anchor, onClose, children }: { anchor: HTMLElement; onClose: () =
     // Its size changes when a row opens a second page.
     const observer = new ResizeObserver(place);
     observer.observe(pop.firstElementChild!);
-    window.addEventListener('scroll', place, true);
+    // The menu's own scrolling doesn't move the button.
+    const onScroll = (e: Event) => { if (!pop.contains(e.target as Node)) place(); };
+    window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', place);
     window.visualViewport?.addEventListener('resize', place);
     return () => {
       observer.disconnect();
-      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', place);
       window.visualViewport?.removeEventListener('resize', place);
     };
