@@ -131,7 +131,7 @@ function OpenGoals({ option, heading }: { option: PlanOption; heading: string })
 
   function putBack(original: Goal) {
     update(s => {
-      s.goals = s.goals.map(g => (g.id === original.id ? { ...g, period: original.period, areaId: original.areaId, parentId: original.parentId } : g));
+      s.goals = s.goals.map(g => (g.id === original.id ? { ...g, period: original.period, areaId: original.areaId, parentId: original.parentId, doBy: original.doBy } : g));
     });
     setMoved(list => list.filter(g => g.id !== original.id));
   }

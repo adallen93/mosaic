@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Goal } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
+import { formatDoBy } from '../../lib/doBy';
 import { areaOf } from '../../lib/selectors';
 import { Dot } from '../shared/Controls';
 import { GoalEditor } from '../shared/GoalEditor';
@@ -25,6 +26,7 @@ export function GoalList({ goals }: { goals: Goal[] }) {
               <Dot color={areaOf(store, g).color} className="w-2.5 h-2.5 mt-1.5" />
               <span className="flex-1 min-w-0">
                 <span className="block text-sm font-medium text-stone-200 break-words">{g.title}</span>
+                {g.status === 'active' && g.doBy && <span className="block text-xs text-stone-400">{formatDoBy(g)}</span>}
                 {g.status !== 'retired' && <ProgressBar goal={g} />}
               </span>
               {g.status !== 'active' && <span className="text-xs text-stone-400 mt-0.5">{g.status === 'done' ? 'Done' : 'Retired'}</span>}

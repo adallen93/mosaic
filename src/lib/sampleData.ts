@@ -1,5 +1,6 @@
 import type { Goal, MosaicStore, Task } from '../types';
 import { defaultAreas } from '../constants';
+import { doByOptions } from './doBy';
 import { addDays, addMonths, dayOfWeek, monthOf, weekStart } from './dateUtils';
 
 const WEEKS_BACK = 6;
@@ -128,6 +129,12 @@ export function createSampleStore(today: string): MosaicStore {
       }, week);
     });
   }
+
+  // A few do-by dates: one coming up this year, one this week, and one that has passed.
+  const setDoBy = (g: Goal | undefined, index: number) => { if (g) g.doBy = doByOptions(g.period)[index].end; };
+  setDoBy(goals.find(g => g.period === today.slice(0, 4) && g.areaId === 'learning'), 3);
+  setDoBy(goals.find(g => g.period === thisWeek), 6);
+  setDoBy(goals.find(g => g.period === addMonths(monthOf(today), -1) && g.status === 'active'), 2);
 
   const weekGoal = (date: string, area?: AreaKey) =>
     goals.find(g => g.level === 'week' && g.period === weekStart(date) && (!area || g.areaId === area));

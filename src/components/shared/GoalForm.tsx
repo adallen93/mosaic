@@ -3,6 +3,7 @@ import type { GoalLevel } from '../../types';
 import { useDefaultArea, useMosaic } from '../../hooks/useMosaicStore';
 import { addGoal } from '../../lib/actions';
 import { parentOptions, resolveAreaId } from '../../lib/selectors';
+import { DoByPicker } from './DoByPicker';
 import { AreaChips, GoalChips } from './Controls';
 
 interface Props {
@@ -19,15 +20,17 @@ export function GoalForm({ level, period, placeholder, compass }: Props) {
   const [title, setTitle] = useState('');
   const [picked, setPicked] = useState<string>();
   const [parentId, setParentId] = useState<string>();
+  const [doBy, setDoBy] = useState<string>();
   const parent = store.goals.find(g => g.id === parentId);
   const areaId = parent ? resolveAreaId(store, parent) : picked ?? defaultArea;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
-    update(s => addGoal(s, { level, period, title, areaId, parentId: parent?.id }));
+    update(s => addGoal(s, { level, period, title, areaId, parentId: parent?.id, doBy }));
     setTitle('');
     setParentId(undefined);
+    setDoBy(undefined);
   }
 
   return (
@@ -43,6 +46,7 @@ export function GoalForm({ level, period, placeholder, compass }: Props) {
         <button type="submit" className="btn btn-main">Add</button>
       </div>
       <AreaChips value={areaId} onChange={id => { setPicked(id); if (id !== areaId) setParentId(undefined); }} />
+      <DoByPicker period={period} value={doBy} onChange={setDoBy} />
     </form>
   );
 }

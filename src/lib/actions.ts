@@ -106,13 +106,14 @@ export function deleteTask(store: MosaicStore, id: string): void {
 
 export function addGoal(
   store: MosaicStore,
-  draft: { level: GoalLevel; period: string; title: string; areaId: string; parentId?: string },
+  draft: { level: GoalLevel; period: string; title: string; areaId: string; parentId?: string; doBy?: string },
 ): void {
   const goal: Goal = {
     id: newId(), level: draft.level, period: draft.period, title: draft.title.trim(),
     areaId: draft.areaId, status: 'active', createdAt: new Date().toISOString(),
   };
   if (draft.parentId) goal.parentId = draft.parentId;
+  if (draft.doBy) goal.doBy = draft.doBy;
   goal.areaId = resolveAreaId(store, goal);
   store.goals.push(goal);
 }
@@ -120,7 +121,7 @@ export function addGoal(
 export function editGoal(
   store: MosaicStore,
   id: string,
-  fields: Partial<Pick<Goal, 'title' | 'areaId' | 'parentId' | 'status'>>,
+  fields: Partial<Pick<Goal, 'title' | 'areaId' | 'parentId' | 'status' | 'doBy'>>,
 ): void {
   const goal = store.goals.find(g => g.id === id);
   if (!goal) return;
@@ -145,13 +146,19 @@ function removeGoals(store: MosaicStore, gone: (g: Goal) => boolean): void {
   store.goals = store.goals.filter(g => !ids.has(g.id));
 }
 
-/** Moves an open goal, with everything linked to it, to the period being planned. */
+/** Moves an open goal, with everything linked to it, to the period being planned. Its old do-by date goes. */
 export function bringAlong(store: MosaicStore, id: string, period: string): void {
   const goal = store.goals.find(g => g.id === id);
   if (!goal) return;
   const parent = store.goals.find(g => g.id === goal.parentId);
   const keepsParent = parent !== undefined && periodCovers(parent.period, period);
-  patch(goal, keepsParent ? { period } : { period, areaId: resolveAreaId(store, goal), parentId: undefined });
+  patch(goal, keepsParent ? { period, doBy: undefined } : { period, doBy: undefined, areaId: resolveAreaId(store, goal), parentId: undefined });
+}
+
+/** Gives a goal a new do-by date, moving it along when that date is in another period. */
+export function rescheduleGoal(store: MosaicStore, id: string, period: string, doBy: string): void {
+  if (store.goals.some(g => g.id === id && g.period !== period)) bringAlong(store, id, period);
+  editGoal(store, id, { doBy });
 }
 
 // ---- Everything else ----

@@ -82,6 +82,10 @@ export function formatDisplayDate(s: string): string {
   return parseDate(s).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
+export function formatMonthDay(s: string): string {
+  return parseDate(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
 export function formatLongDate(s: string): string {
   return parseDate(s).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 }

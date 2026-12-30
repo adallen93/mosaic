@@ -5,6 +5,7 @@ import { deleteGoal, editGoal } from '../../lib/actions';
 import { parentOptions, resolveAreaId } from '../../lib/selectors';
 import { formatPeriod } from '../../lib/dateUtils';
 import { Modal } from './Modal';
+import { DoByPicker } from './DoByPicker';
 import { AreaChips, ConfirmButton, GoalChips } from './Controls';
 
 export function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void }) {
@@ -13,6 +14,8 @@ export function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void 
   const [title, setTitle] = useState(goal.title);
   const [areaId, setAreaId] = useState(startArea);
   const [parentId, setParentId] = useState(goal.parentId);
+
+  const [doBy, setDoBy] = useState(goal.doBy);
 
   const linkedTo = store.goals.find(g => g.id === goal.parentId);
   const options = goal.level === 'year' ? [] : parentOptions(store, goal.period);
@@ -34,6 +37,7 @@ export function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void 
     if (title.trim() && title.trim() !== goal.title) fields.title = title.trim();
     if (parentId !== goal.parentId) fields.parentId = parentId;
     if (areaId !== startArea) fields.areaId = areaId;
+    if (doBy !== goal.doBy) fields.doBy = doBy;
     if (status) fields.status = status;
     if (Object.keys(fields).length) update(s => editGoal(s, goal.id, fields));
     onClose();
@@ -55,6 +59,7 @@ export function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void 
           )}
         </div>
         <GoalChips label="Part of" goals={parents} value={parentId} onChange={pickParent} />
+        <DoByPicker period={goal.period} value={doBy} onChange={setDoBy} />
         <div className="flex flex-wrap gap-2">
           {goal.status === 'active' ? (
             <>

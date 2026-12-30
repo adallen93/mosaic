@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Goal } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import { editGoal } from '../../lib/actions';
+import { formatDoBy } from '../../lib/doBy';
 import { areaOf, goalInMonths } from '../../lib/selectors';
 import { formatPeriod, monthName } from '../../lib/dateUtils';
 import { Dot } from '../shared/Controls';
@@ -14,7 +15,8 @@ function GoalNode({ goal, depth, onEdit }: { goal: Goal; depth: number; onEdit: 
   const { store, update } = useMosaic();
   const [open, setOpen] = useState(false);
   const children = depth < 3 ? store.goals.filter(g => g.parentId === goal.id).sort(byPeriod) : [];
-  const when = goal.level === 'month' ? monthName(goal.period) : goal.level === 'week' ? formatPeriod(goal.period) : null;
+  const period = goal.level === 'month' ? monthName(goal.period) : goal.level === 'week' ? formatPeriod(goal.period) : null;
+  const when = [period, goal.status === 'active' && formatDoBy(goal)].filter(Boolean).join(' · ');
 
   return (
     <li>

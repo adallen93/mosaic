@@ -19,6 +19,8 @@ export interface Goal {
   /** week -> month goal, month -> year goal */
   parentId?: string;
   status: GoalStatus;
+  /** Optional last day to do it by: the end of a quarter, week or day inside `period`. */
+  doBy?: string;
   createdAt: string;
   sample?: boolean;
 }

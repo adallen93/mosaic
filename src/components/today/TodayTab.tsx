@@ -8,6 +8,8 @@ import { Dot } from '../shared/Controls';
 import { TaskRow } from '../shared/TaskRow';
 import { TaskEditor } from '../shared/TaskEditor';
 import { GoalEditor } from '../shared/GoalEditor';
+import { formatDoBy } from '../../lib/doBy';
+import { OverdueCard } from './OverdueCard';
 import { QuickAdd } from './QuickAdd';
 import { AfterLogRow } from './AfterLogRow';
 import { Notices } from './Notices';
@@ -99,6 +101,7 @@ export function TodayTab() {
               <button key={g.id} type="button" onClick={() => setEditingGoal(g.id)} className="chip chip-off max-w-full">
                 <Dot color={areaOf(store, g).color} className="w-2 h-2" />
                 <span className="truncate">{g.title}</span>
+                {g.status === 'active' && g.doBy && <span className="text-stone-500 whitespace-nowrap">{formatDoBy(g)}</span>}
                 {g.status === 'done' ? <span aria-label="done">✓</span> : p.total > 0 && <span className="text-stone-500">{p.done}/{p.total}</span>}
               </button>
             );
@@ -106,6 +109,8 @@ export function TodayTab() {
           </div>
         </div>
       )}
+
+      <OverdueCard onOpen={setEditingGoal} />
 
       {taskToEdit && <TaskEditor key={taskToEdit.id} task={taskToEdit} onClose={() => setEditingTask(null)} />}
       {goalToEdit && <GoalEditor key={goalToEdit.id} goal={goalToEdit} onClose={() => setEditingGoal(null)} />}
