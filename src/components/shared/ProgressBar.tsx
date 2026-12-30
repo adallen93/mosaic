@@ -1,5 +1,6 @@
 import type { Goal } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
+import { tint } from '../../lib/color';
 import { areaOf, goalProgress } from '../../lib/selectors';
 
 /** Progress from linked items, always with the count beside it. Nothing linked means no bar. */
@@ -20,7 +21,7 @@ export function ProgressBar({ goal }: { goal: Goal }) {
         aria-valuemin={0}
         aria-valuemax={100}
       >
-        <div className="h-full rounded-full transition-all" style={{ width: `${percent}%`, backgroundColor: areaOf(store, goal).color }} />
+        <div className="h-full rounded-full transition-all" style={{ width: `${percent}%`, backgroundColor: tint(areaOf(store, goal).color) }} />
       </div>
       <span className="text-xs text-stone-400 whitespace-nowrap">{count}</span>
     </div>

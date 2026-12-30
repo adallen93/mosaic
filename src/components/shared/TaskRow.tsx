@@ -1,6 +1,7 @@
 import type { Task } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import { areaOf } from '../../lib/selectors';
+import { inkOn, tint } from '../../lib/color';
 import { formatMinutes } from '../../lib/dateUtils';
 
 interface Props {
@@ -33,17 +34,17 @@ export function TaskRow({ task, onToggle, onOpen, children }: Props) {
         >
           <span
             className="w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all duration-150"
-            style={{ borderColor: area.color, backgroundColor: done ? area.color : 'transparent' }}
+            style={{ borderColor: tint(area.color), color: inkOn(area.color), backgroundColor: done ? area.color : 'transparent' }}
           >
             {done && (
-              <svg className="w-3.5 h-3.5 text-stone-950" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
               </svg>
             )}
           </span>
         </button>
       ) : (
-        <span className="w-3 h-3 rounded mx-3 ml-4 flex-shrink-0" style={{ backgroundColor: area.color }} title={area.name} />
+        <span className="w-3 h-3 rounded mx-3 ml-4 flex-shrink-0" style={{ backgroundColor: tint(area.color) }} title={area.name} />
       )}
       <button type="button" onClick={onOpen} className="flex-1 min-w-0 text-left py-2.5 cursor-pointer">
         <p className={`text-sm font-medium leading-snug break-words ${done ? 'text-stone-400' : 'text-stone-200'}`}>

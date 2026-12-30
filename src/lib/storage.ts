@@ -1,5 +1,5 @@
 import type { MosaicStore } from '../types';
-import { defaultAreas } from '../constants';
+import { currentColor, defaultAreas } from '../constants';
 import { createSampleStore } from './sampleData';
 import { todayString } from './dateUtils';
 
@@ -32,7 +32,10 @@ function parseStore(raw: string): MosaicStore | null {
     && Array.isArray(s.tasks) && s.tasks.every(t => hasStrings(t, ['id', 'title', 'areaId']))
     && isObject(s.reflections)
     && Array.isArray(s.dismissedBanners);
-  return ok ? (s as unknown as MosaicStore) : null;
+  if (!ok) return null;
+  const store = s as unknown as MosaicStore;
+  store.areas.forEach(a => { a.color = currentColor(a.color); });
+  return store;
 }
 
 export function saveStore(store: MosaicStore): void {

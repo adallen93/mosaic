@@ -64,6 +64,19 @@ describe('export and import', () => {
   });
 });
 
+describe('jewel tones', () => {
+  it('recolors data saved with the old colors and leaves everything else alone', () => {
+    const old = store({ tasks: [task('mine')] });
+    old.areas[0].color = '#3b82f6';
+    old.areas[1].color = '#123456';
+    st.saveStore(old);
+    const s = st.loadStore();
+    expect(s.areas.map(a => a.color)).toEqual(['#1E4E8C', '#123456', '#146B52', '#9E2A47', '#5E3A8C']);
+    expect(s.areas.map(a => a.name)).toEqual(old.areas.map(a => a.name));
+    expect(s.tasks).toEqual(old.tasks);
+  });
+});
+
 describe('sample data', () => {
   it('is repeatable, fully marked, and valid on every weekday and around new year', () => {
     for (let i = 0; i < 40; i++) {

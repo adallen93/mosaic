@@ -2,10 +2,11 @@ import { useState } from 'react';
 import type { Area, Goal } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import { areaOf, shortName } from '../../lib/selectors';
+import { inkOn, tint } from '../../lib/color';
 import { formatMinutes } from '../../lib/dateUtils';
 
 export function Dot({ color, className = 'w-2.5 h-2.5' }: { color: string; className?: string }) {
-  return <span className={`${className} rounded-full flex-shrink-0`} style={{ backgroundColor: color }} />;
+  return <span className={`${className} rounded-full flex-shrink-0`} style={{ backgroundColor: tint(color) }} />;
 }
 
 export function AreaChips({ value, onChange }: { value: string; onChange: (id: string) => void }) {
@@ -24,8 +25,8 @@ export function AreaChips({ value, onChange }: { value: string; onChange: (id: s
             aria-checked={on}
             title={a.name}
             onClick={() => onChange(a.id)}
-            className={`chip ${on ? 'border-transparent text-stone-950 font-semibold' : 'chip-off'}`}
-            style={on ? { backgroundColor: a.color } : undefined}
+            className={`chip ${on ? 'border-transparent font-semibold' : 'chip-off'}`}
+            style={on ? { backgroundColor: a.color, color: inkOn(a.color) } : undefined}
           >
             {!on && <Dot color={a.color} className="w-2 h-2" />}
             {shortName(a)}

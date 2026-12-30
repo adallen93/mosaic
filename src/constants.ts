@@ -1,29 +1,36 @@
 import type { Area } from './types';
 
-/** Habitat's palette, without red. */
-export const AREA_COLORS = [
-  '#3b82f6', // blue
-  '#f59e0b', // amber
-  '#10b981', // emerald
-  '#ec4899', // pink
-  '#8b5cf6', // violet
-  '#14b8a6', // teal
-  '#eab308', // yellow
-  '#6366f1', // indigo
-  '#f97316', // orange
-  '#06b6d4', // cyan
-  '#a855f7', // purple
+/** Jewel tones, each with the brighter color it replaced. */
+const JEWELS = [
+  ['#1E4E8C', '#3b82f6'], // sapphire
+  ['#B87314', '#f59e0b'], // topaz
+  ['#146B52', '#10b981'], // emerald
+  ['#9E2A47', '#ec4899'], // garnet
+  ['#5E3A8C', '#8b5cf6'], // amethyst
+  ['#0F6E78', '#14b8a6'], // peacock
+  ['#A8891A', '#eab308'], // citrine
+  ['#3F3F9E', '#6366f1'], // tanzanite
+  ['#B4531F', '#f97316'], // fire opal
+  ['#3A8FA3', '#06b6d4'], // aquamarine
+  ['#8A2F78', '#a855f7'], // rhodolite
 ];
+
+export const AREA_COLORS = JEWELS.map(([color]) => color);
+
+/** Data saved before the jewel tones keeps its areas but takes the matching new color. */
+export function currentColor(saved: string): string {
+  return JEWELS.find(([, old]) => old === saved)?.[0] ?? saved;
+}
 
 export const MIN_AREAS = 3;
 export const MAX_AREAS = 5;
 
 export function defaultAreas(): Area[] {
   return [
-    { id: 'work', name: 'Work', color: '#3b82f6' },
-    { id: 'family', name: 'Family', color: '#f59e0b' },
-    { id: 'personal', name: 'Spiritual/Personal/Health', color: '#10b981' },
-    { id: 'community', name: 'Community/Church/Service', color: '#ec4899' },
-    { id: 'learning', name: 'Learning', color: '#8b5cf6' },
+    { id: 'work', name: 'Work', color: '#1E4E8C' },
+    { id: 'family', name: 'Family', color: '#B87314' },
+    { id: 'personal', name: 'Spiritual/Personal/Health', color: '#146B52' },
+    { id: 'community', name: 'Community/Church/Service', color: '#9E2A47' },
+    { id: 'learning', name: 'Learning', color: '#5E3A8C' },
   ];
 }
