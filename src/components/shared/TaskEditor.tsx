@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Task } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import { deleteTask, editTask, letGo, type TaskFields } from '../../lib/actions';
-import { countableGoals, unitOf } from '../../lib/counts';
+import { countableGoals, quickAmounts, unitOf } from '../../lib/counts';
 import { goalAreaId, resolveAreaId, taskParentOptions } from '../../lib/selectors';
 import { formatDisplayDate, weekStart } from '../../lib/dateUtils';
 import { Modal } from './Modal';
@@ -29,9 +29,9 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
   const countable = countableGoals(store, task.doneDate ?? task.date ?? task.parkedWeek ?? today, task.counts?.goalId);
   const counted = countable.find(g => g.id === counts?.goalId);
 
-  function pickCounted(id: string | undefined) {
+  function pickCounted(id: string | undefined, amount = 1) {
     const goal = countable.find(g => g.id === id);
-    setCounts(goal && { goalId: goal.id, amount: counts?.amount ?? 1 });
+    setCounts(goal && { goalId: goal.id, amount });
     if (goal && !areaId) setAreaId(resolveAreaId(store, goal));
   }
 
@@ -75,7 +75,7 @@ export function TaskEditor({ task, onClose }: { task: Task; onClose: () => void 
           <ChoiceField detail={minutesDetail('Time it took', actualMin, setActual)} />
           <ChoiceField detail={minutesDetail('Estimate', estimateMin, setEstimate)} />
           {countable.length > 0 && <ChoiceField detail={countTowardDetail(store, countable, counts?.goalId, pickCounted)} />}
-          {counts && counted && <ChoiceField detail={amountDetail('How many', unitOf(store, counted)!, counts.amount, n => setCounts({ ...counts, amount: n }))} />}
+          {counts && counted && <ChoiceField detail={amountDetail('How many', unitOf(store, counted)!, counts.amount, quickAmounts(store, counted), n => setCounts({ ...counts, amount: n }))} />}
         </div>
         {linkedTo && (parentId !== linkedTo.id || goalAreaId(store, linkedTo.id)) && (
           <p className="text-xs text-stone-400">

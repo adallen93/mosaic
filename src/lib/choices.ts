@@ -1,7 +1,7 @@
 // What the pop-out menus offer. Each builder describes one thing to choose; Menu.tsx draws it.
 import type { ReactNode } from 'react';
 import type { Goal, GoalLevel, MosaicStore } from '../types';
-import { countOf, formatAmount, formatCount } from './counts';
+import { asksAmount, countOf, formatAmount, formatCount, quickAmounts, unitOf } from './counts';
 import { areaById, areaOf, shortName } from './selectors';
 import { doByOptions, openDoByOptions } from './doBy';
 import { formatMinutes, formatMonthDay, formatPeriod, levelOf } from './dateUtils';
@@ -15,6 +15,16 @@ export interface Choice {
   color?: string;
   on?: boolean;
   pick: () => void;
+  /** Asks for a number before it is picked. */
+  ask?: Ask;
+}
+
+export interface Ask {
+  label: string;
+  unit: string;
+  /** Offered beside typing one. */
+  amounts?: number[];
+  pick: (n: number) => void;
 }
 
 export interface Detail {
@@ -82,23 +92,26 @@ export function minutesDetail(label: string, value: number | undefined, onPick: 
   };
 }
 
-export function amountDetail(label: string, unit: string, value: number | undefined, onPick: (n: number) => void): Detail {
+export function amountDetail(label: string, unit: string, value: number | undefined, amounts: number[], onPick: (n: number) => void): Detail {
   return {
     label,
     value: value === undefined ? undefined : formatAmount(value, unit),
-    choices: [1, 2, 5].map(n => ({ key: String(n), label: formatAmount(n, unit), on: value === undefined ? undefined : n === value, pick: () => onPick(n) })),
+    choices: amounts.map(n => ({ key: String(n), label: formatAmount(n, unit), on: value === undefined ? undefined : n === value, pick: () => onPick(n) })),
     other: { unit, pick: onPick },
   };
 }
 
-/** Which goal finishing a task adds to. */
-export function countTowardDetail(store: MosaicStore, goals: Goal[], value: string | undefined, onPick: (id: string | undefined) => void): Detail {
+/** Which goal finishing a task adds to, and how much. */
+export function countTowardDetail(store: MosaicStore, goals: Goal[], value: string | undefined, onPick: (id: string | undefined, amount?: number) => void): Detail {
   const detail = goalDetail(store, 'Count toward', goals, value, onPick, true);
   return {
     ...detail,
     choices: detail.choices.map((c, i) => {
       const count = countOf(store, goals[i]);
-      return { ...c, sub: count ? formatCount(count) : undefined };
+      const ask = asksAmount(store, goals[i])
+        ? { label: 'How many', unit: unitOf(store, goals[i])!, amounts: quickAmounts(store, goals[i]), pick: (n: number) => onPick(c.key, n) }
+        : undefined;
+      return { ...c, sub: count ? formatCount(count) : undefined, ask };
     }),
     clear: { key: 'none', label: "Don't count it", pick: () => onPick(undefined) },
   };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as a from './actions';
-import { countableGoals, countEntries, countOf, formatAmount, formatCount, unitOf } from './counts';
+import { asksAmount, countableGoals, countEntries, countOf, formatAmount, formatCount, quickAmounts, unitOf } from './counts';
 import { goalProgress } from './selectors';
 import { goal, store, task } from './testUtils';
 import type { Goal, MosaicStore } from '../types';
@@ -137,6 +137,28 @@ describe('changes keep the count right', () => {
     a.addCount(s, 'y', 1, TODAY);
     a.clearSample(s);
     expect(total(s, 'y')).toBe(1);
+  });
+});
+
+describe('asking how much', () => {
+  const asks = (parts: Partial<Goal>) => { const s = store({ goals: [year(parts)] }); return asksAmount(s, s.goals[0]); };
+  it('happens for big targets and measured things, not for a few of something', () => {
+    expect(asks({})).toBe(false);
+    expect(asks({ target: 100, unit: 'letters' })).toBe(false);
+    expect(asks({ target: 5000, unit: 'points' })).toBe(true);
+    for (const unit of ['dollars', 'Miles', 'hours', '$', 'pages']) expect(asks({ target: 10, unit })).toBe(true);
+    expect(asks({ entries: [{ id: 'e', date: TODAY, amount: 2 }] })).toBe(true);
+  });
+  it('carries down to smaller goals that share a big target', () => {
+    const s = store({ goals: [year({ target: 5000, unit: 'points' }), month()] });
+    expect(asksAmount(s, get(s, 'm'))).toBe(true);
+  });
+  it('offers round amounts, then the ones used lately', () => {
+    const s = store({ goals: [year({ target: 5000, unit: 'dollars' })] });
+    expect(quickAmounts(s, get(s, 'y'))).toEqual([100, 200, 500]);
+    for (const n of [250, 75, 250, 1200]) a.addCount(s, 'y', n, TODAY);
+    expect(quickAmounts(s, get(s, 'y'))).toEqual([75, 250, 1200]);
+    expect(quickAmounts(store({ goals: [year()] }), year())).toEqual([1, 2, 5]);
   });
 });
 

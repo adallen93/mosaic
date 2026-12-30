@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Task } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import { logTask, newId, planTask } from '../../lib/actions';
-import { countableGoals, unitOf } from '../../lib/counts';
+import { countableGoals, quickAmounts, unitOf } from '../../lib/counts';
 import { goalAreaId, resolveAreaId, taskParentOptions } from '../../lib/selectors';
 import { weekStart } from '../../lib/dateUtils';
 import { amountDetail, areaDetail, countTowardDetail, goalDetail, minutesDetail } from '../../lib/choices';
@@ -26,12 +26,12 @@ export function QuickAdd({ onLogged }: { onLogged: (id: string) => void }) {
 
   const countable = countableGoals(store, today);
   const counted = countable.find(g => g.id === counts?.goalId);
-  const toward = countTowardDetail(store, countable, counts?.goalId, id => {
+  const toward = countTowardDetail(store, countable, counts?.goalId, (id, n = 1) => {
     const goal = countable.find(g => g.id === id);
-    setCounts(goal && { goalId: goal.id, amount: 1 });
+    setCounts(goal && { goalId: goal.id, amount: n });
     if (goal && !areaId) setPicked(resolveAreaId(store, goal));
   });
-  const amount = counts && counted && amountDetail('How many', unitOf(store, counted)!, counts.amount, n => setCounts({ ...counts, amount: n }));
+  const amount = counts && counted && amountDetail('How many', unitOf(store, counted)!, counts.amount, quickAmounts(store, counted), n => setCounts({ ...counts, amount: n }));
 
   function add(done: boolean) {
     if (!title.trim()) return;

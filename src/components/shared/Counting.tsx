@@ -3,9 +3,9 @@ import type { Goal } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import { addCount, removeCount, type CountFields } from '../../lib/actions';
 import { amountDetail } from '../../lib/choices';
-import { countEntries, countOf, formatAmount, formatCount, sameUnit } from '../../lib/counts';
+import { asksAmount, countEntries, countOf, formatAmount, formatCount, quickAmounts, sameUnit } from '../../lib/counts';
 import { formatMonthDay } from '../../lib/dateUtils';
-import { Caret, ChoicePage, Menu, MenuPage, MenuRow } from './Menu';
+import { Caret, ChoicePage, Menu, MenuPage, MenuRow, NumberPage } from './Menu';
 
 /** Menu page for what a goal counts. `above` is the goal it could count toward. */
 export function CountPage({ value, above, onSet, onBack, close }: {
@@ -56,12 +56,12 @@ export function CountPage({ value, above, onSet, onBack, close }: {
   );
 }
 
-/** Adds one with a tap. Once a goal has had other amounts, it asks how much instead. */
+/** Adds one with a tap, or asks how much for things like dollars that don't come one at a time. */
 export function AddCountButton({ goal }: { goal: Goal }) {
   const { store, today, update } = useMosaic();
   const count = countOf(store, goal);
   if (!count || goal.status !== 'active') return null;
-  if (countEntries(store, goal).some(e => e.amount !== 1)) return <AddCountMenu goal={goal} className="count-button" button="+" />;
+  if (asksAmount(store, goal)) return <AddCountMenu goal={goal} className="count-button" button="+" />;
   return (
     <button type="button" className="count-button" aria-label={`Add ${formatAmount(1, count.unit)} to ${goal.title}`} onClick={() => update(s => addCount(s, goal.id, 1, today))}>
       +1
@@ -73,9 +73,14 @@ function AddCountMenu({ goal, className, button }: { goal: Goal; className?: str
   const { store, today, update } = useMosaic();
   const count = countOf(store, goal);
   if (!count) return null;
+  const label = `Add ${count.unit}`;
+  const amounts = quickAmounts(store, goal);
+  const add = (n: number) => update(s => addCount(s, goal.id, n, today));
   return (
     <Menu label={`Add ${count.unit} to ${goal.title}`} className={className} button={button}>
-      {close => <ChoicePage detail={amountDetail(`Add ${count.unit}`, count.unit, undefined, n => update(s => addCount(s, goal.id, n, today)))} close={close} />}
+      {close => (asksAmount(store, goal)
+        ? <NumberPage label={label} unit={count.unit} amounts={amounts} onSet={n => { add(n); close(); }} />
+        : <ChoicePage detail={amountDetail(label, count.unit, undefined, amounts, add)} close={close} />)}
     </Menu>
   );
 }

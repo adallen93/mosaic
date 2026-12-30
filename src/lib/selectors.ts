@@ -107,6 +107,14 @@ export function taskParentOptions(store: MosaicStore, week: string, currentId?: 
   return store.goals.filter(g => g.id === currentId || (g.level === 'week' && g.period === week && g.status !== 'retired'));
 }
 
+/** What is linked beneath a goal and still counts: retired, let-go and faded items don't. */
+export function stepsOf(store: MosaicStore, goal: Goal, today: string): { goals: Goal[]; tasks: Task[] } {
+  return {
+    goals: store.goals.filter(g => g.parentId === goal.id && g.status !== 'retired'),
+    tasks: store.tasks.filter(t => t.parentId === goal.id && !['dismissed', 'faded'].includes(taskStage(t, today))),
+  };
+}
+
 export interface Progress {
   /** 0 to 1, or null when nothing counts yet. */
   value: number | null;
@@ -115,21 +123,14 @@ export interface Progress {
 }
 
 /**
- * How far along a goal is. One with a target number goes by its count; any other takes the mean of its
- * linked items. Retired, let-go and faded items are left out.
+ * How far along a goal is. One with a target number goes by its count; any other takes the mean of its steps.
  */
 export function goalProgress(store: MosaicStore, goal: Goal, today: string, seen: string[] = []): Progress {
-  const values: number[] = [];
-  for (const child of store.goals) {
-    if (child.parentId !== goal.id || child.status === 'retired' || seen.includes(child.id)) continue;
-    values.push(goalProgress(store, child, today, [...seen, goal.id]).value ?? 0);
-  }
-  for (const task of store.tasks) {
-    if (task.parentId !== goal.id) continue;
-    const stage = taskStage(task, today);
-    if (stage === 'dismissed' || stage === 'faded') continue;
-    values.push(stage === 'done' ? 1 : 0);
-  }
+  const steps = stepsOf(store, goal, today);
+  const values = [
+    ...steps.goals.filter(g => !seen.includes(g.id)).map(g => goalProgress(store, g, today, [...seen, goal.id]).value ?? 0),
+    ...steps.tasks.map(t => (t.doneDate ? 1 : 0)),
+  ];
   const mean = values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
   const count = countOf(store, goal);
   const reached = count?.target ? Math.min(count.total / count.target, 1) : mean;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { Choice, Detail } from '../../lib/choices';
+import type { Ask, Choice, Detail } from '../../lib/choices';
+import { formatAmount } from '../../lib/counts';
 import { Dot } from './Controls';
 
 const GAP = 6;
@@ -168,8 +169,14 @@ export function MenuRow({ label, sub, color, on, more, onClick }: {
 /** The choices for one detail, with a second page for typing a number. */
 export function ChoicePage({ detail, onBack, close }: { detail: Detail; onBack?: () => void; close: () => void }) {
   const [typing, setTyping] = useState(false);
-  const pick = (choice: Choice) => { choice.pick(); close(); };
+  const [asking, setAsking] = useState<Ask | null>(null);
+  const pick = (choice: Choice) => {
+    if (choice.ask) return setAsking(choice.ask);
+    choice.pick();
+    close();
+  };
   if (detail.page) return detail.page({ onBack, close });
+  if (asking) return <NumberPage key="ask" {...asking} onBack={() => setAsking(null)} onSet={n => { asking.pick(n); close(); }} />;
   if (typing && detail.other) {
     const { pick: pickOther, ...other } = detail.other;
     return <NumberPage label={detail.label} {...other} onBack={() => setTyping(false)} onSet={n => { pickOther(n); close(); }} />;
@@ -196,20 +203,31 @@ export function ChoicePage({ detail, onBack, close }: { detail: Detail; onBack?:
   );
 }
 
-function NumberPage({ label, unit, whole, onBack, onSet }: { label: string; unit: string; whole?: boolean; onBack: () => void; onSet: (n: number) => void }) {
+/** Types a number, with a few ready ones below when given. */
+export function NumberPage({ label, unit, whole, amounts, onBack, onSet }: {
+  label: string;
+  unit: string;
+  whole?: boolean;
+  amounts?: number[];
+  onBack?: () => void;
+  onSet: (n: number) => void;
+}) {
   const [text, setText] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  // After the page itself takes focus, which happens in an effect too.
+  useEffect(() => { input.current?.focus({ preventScroll: true }); }, []);
   const n = whole ? Math.round(Number(text)) : Number(text);
   const valid = n > 0 && Number.isFinite(n);
   return (
     <MenuPage key="number" label={label} onBack={onBack}>
       {/* Not a form: this can sit inside one. */}
-      <div className="flex items-center gap-2 px-2 pb-2">
+      <div className="flex items-center gap-2 px-2 pt-1 pb-2">
         <input
           type="number"
           inputMode={whole ? 'numeric' : 'decimal'}
           min={0}
           step="any"
-          ref={el => el?.focus({ preventScroll: true })}
+          ref={input}
           aria-label={`${label} in ${unit}`}
           value={text}
           onChange={e => setText(e.target.value)}
@@ -223,6 +241,7 @@ function NumberPage({ label, unit, whole, onBack, onSet }: { label: string; unit
         <span className="text-xs text-stone-400 truncate max-w-28">{unit}</span>
         <button type="button" disabled={!valid} className="btn btn-main !px-3 !py-2 ml-auto" onClick={() => onSet(n)}>Set</button>
       </div>
+      {amounts?.map(a => <MenuRow key={a} label={formatAmount(a, unit)} onClick={() => onSet(a)} />)}
     </MenuPage>
   );
 }

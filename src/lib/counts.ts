@@ -58,6 +58,34 @@ export function countOf(store: MosaicStore, goal: Goal): Count | null {
   return { unit, target: goal.target, total: countEntries(store, goal).reduce((sum, e) => sum + e.amount, 0) };
 }
 
+/** Things measured in amounts rather than counted one by one. */
+const MEASURED = /^(\$|€|£|usd|dollars?|bucks|euros?|mi|miles?|km|kms|kilomet(er|re)s?|met(er|re)s?|steps?|hrs?|hours?|mins?|minutes?|pages?|words?|lbs?|pounds?|kgs?|kilos?|calories)$/i;
+const BIG_TARGET = 100;
+
+/** Whether adding to a goal should ask how much, because adding one at a time wouldn't make sense. */
+export function asksAmount(store: MosaicStore, goal: Goal): boolean {
+  const unit = unitOf(store, goal);
+  if (!unit) return false;
+  if (MEASURED.test(unit.trim()) || countEntries(store, goal).some(e => e.amount !== 1)) return true;
+  const seen = new Set<string>();
+  for (let g: Goal | undefined = goal; g && !seen.has(g.id); g = countsUp(store, g) ? find(store, g.parentId) : undefined) {
+    if ((g.target ?? 0) > BIG_TARGET) return true;
+    seen.add(g.id);
+  }
+  return false;
+}
+
+/** Amounts to offer beside typing one: the latest few used, or round shares of a big target. */
+export function quickAmounts(store: MosaicStore, goal: Goal): number[] {
+  const small = [1, 2, 5];
+  if (!asksAmount(store, goal)) return small;
+  const used = [...new Set(countEntries(store, goal).map(e => e.amount))].slice(0, 3);
+  if (used.length) return used.sort((a, b) => a - b);
+  if ((goal.target ?? 0) < BIG_TARGET) return small;
+  const scale = 10 ** Math.floor(Math.log10(goal.target! / 50));
+  return small.map(n => n * scale);
+}
+
 /** Open goals from the periods `day` is in that a task can count toward. */
 export function countableGoals(store: MosaicStore, day: string, currentId?: string): Goal[] {
   const order = ['week', 'month', 'quarter', 'year'];

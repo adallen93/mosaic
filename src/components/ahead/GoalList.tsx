@@ -19,19 +19,17 @@ export function GoalList({ goals }: { goals: Goal[] }) {
 
   const row = (g: Goal, handle: React.ReactNode) => (
     <div className={`flex items-center bg-stone-800 hover:bg-stone-700/80 rounded-xl transition-colors ${g.status === 'retired' ? 'opacity-60' : ''}`}>
-      <button
-        type="button"
-        onClick={() => setEditing(g.id)}
-        className="flex-1 min-w-0 flex items-start gap-2.5 text-left px-3 py-2.5 cursor-pointer"
-      >
+      <div className="relative flex-1 min-w-0 flex items-start gap-2.5 px-3 py-2.5">
         <Dot color={areaOf(store, g).color} className="w-2.5 h-2.5 mt-1.5" />
-        <span className="flex-1 min-w-0">
-          <span className="block text-sm font-medium text-stone-200 break-words">{g.title}</span>
-          {g.status === 'active' && g.doBy && <span className="block text-xs text-stone-400">{formatDoBy(g)}</span>}
+        <div className="flex-1 min-w-0">
+          <button type="button" onClick={() => setEditing(g.id)} className="row-main block w-full">
+            <span className="block text-sm font-medium text-stone-200 break-words">{g.title}</span>
+            {g.status === 'active' && g.doBy && <span className="block text-xs text-stone-400">{formatDoBy(g)}</span>}
+          </button>
           {g.status !== 'retired' && <ProgressBar goal={g} />}
-        </span>
+        </div>
         {g.status !== 'active' && <span className="text-xs text-stone-400 mt-0.5">{g.status === 'done' ? 'Done' : 'Retired'}</span>}
-      </button>
+      </div>
       <AddCountButton goal={g} />
       {handle}
     </div>
