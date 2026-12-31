@@ -1,6 +1,6 @@
 // Goals with a do-by date inside the time being planned, offered as something to plan.
 import type { Goal, GoalLevel, MosaicStore } from '../types';
-import { daysOfPeriod, levelOf, periodOf } from './dateUtils';
+import { daysOfPeriod, levelOf, periodOf, shiftPeriod } from './dateUtils';
 import { goalProgress, periodCovers } from './selectors';
 
 export interface DueGoal {
@@ -9,7 +9,7 @@ export interface DueGoal {
   linkTo: Goal;
 }
 
-const RANK: Record<GoalLevel, number> = { week: 1, month: 2, quarter: 3, year: 4 };
+const RANK: Record<GoalLevel, number> = { week: 1, month: 2, quarter: 3, year: 4, long: 5 };
 
 function isUnder(store: MosaicStore, item: { parentId?: string }, goalId: string): boolean {
   const seen = new Set<string>();
@@ -52,6 +52,16 @@ export function dueInPeriod(store: MosaicStore, period: string, today: string): 
     planned: store.goals.filter(g => g.period === period),
     holds: g => periodCovers(g.period, period),
   });
+}
+
+/** Long-term goals whose rough year has come by `year`, unless that year or the one before already has the goal to finish it. */
+export function longTermDue(store: MosaicStore, year: string): Goal[] {
+  const before = shiftPeriod(year, -1);
+  const taken = (id: string) => store.goals.some(g => g.finishes && g.parentId === id && (
+    (g.period === year && g.status !== 'retired')
+    // Still open from last year, so planning offers to bring it along instead.
+    || (g.period === before && g.status === 'active')));
+  return store.goals.filter(g => g.level === 'long' && g.status === 'active' && Number(g.around ?? Infinity) <= Number(year) && !taken(g.id));
 }
 
 /** Goals due today that none of today's tasks are linked to. */

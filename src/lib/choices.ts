@@ -41,7 +41,7 @@ export interface Detail {
   page?: (props: { onBack?: () => void; close: () => void }) => ReactNode;
 }
 
-const GROUPS: Record<GoalLevel, string> = { year: 'Yearly', quarter: 'Quarterly', month: 'Monthly', week: 'Weekly' };
+const GROUPS: Record<GoalLevel, string> = { long: 'Long-term', year: 'Yearly', quarter: 'Quarterly', month: 'Monthly', week: 'Weekly' };
 
 export function areaDetail(store: MosaicStore, value: string, onPick: (id: string) => void): Detail {
   const area = areaById(store, value);
@@ -62,7 +62,7 @@ export function goalDetail(store: MosaicStore, label: string, goals: Goal[], val
     label,
     value: goals.find(g => g.id === value)?.title,
     choices: goals.map(g => ({
-      key: g.id, label: g.title, group: grouped ? `${GROUPS[g.level]} · ${formatPeriod(g.period)}` : undefined,
+      key: g.id, label: g.title, group: grouped ? (g.level === 'long' ? GROUPS.long : `${GROUPS[g.level]} · ${formatPeriod(g.period)}`) : undefined,
       color: areaOf(store, g).color, on: g.id === value, pick: () => onPick(g.id),
     })),
     clear: { key: 'none', label: 'No link', pick: () => onPick(undefined) },
@@ -79,6 +79,27 @@ export function doByDetail(period: string, today: string, value: string | undefi
       on: o.end === value, pick: () => onPick(o.end),
     })),
     clear: { key: 'none', label: 'No date', pick: () => onPick(undefined) },
+  };
+}
+
+/** 'Around 2029' or 'Someday'. */
+export function formatAround(goal: Pick<Goal, 'around'>): string {
+  return goal.around ? `Around ${goal.around}` : 'Someday';
+}
+
+/** The rough year for a long-term goal. */
+export function aroundDetail(today: string, value: string | undefined, onPick: (year: string | undefined) => void): Detail {
+  const now = Number(today.slice(0, 4));
+  const years = [1, 2, 3, 4, 5, 10, 20, 30].map(n => String(now + n));
+  if (value && !years.includes(value)) years.push(value);
+  const away = (n: number) => (n === 1 ? 'next year' : n > 1 ? `in ${n} years` : undefined);
+  return {
+    label: 'Around',
+    value,
+    choices: years.sort().map(year => ({ key: year, label: year, sub: away(Number(year) - now), on: year === value, pick: () => onPick(year) })),
+    clear: { key: 'none', label: 'Someday', pick: () => onPick(undefined) },
+    // '2062', or '35' for that many years from now.
+    other: { unit: 'year', whole: true, pick: n => onPick(String(n < 1000 ? now + n : n)) },
   };
 }
 

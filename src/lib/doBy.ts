@@ -16,6 +16,8 @@ const shortMonth = (date: string) => parseDate(date).toLocaleDateString('en-US',
 /** Quarters of a year, months of a quarter, weeks of a month (cut to fit it), or days of a week. */
 export function doByOptions(period: string): DoByOption[] {
   const level = levelOf(period);
+  // A rough year is all a long-term goal has.
+  if (level === 'long') return [];
   if (level === 'year') {
     return ['03-31', '06-30', '09-30', '12-31'].map((end, i) => ({ end: `${period}-${end}`, label: `Q${i + 1}`, period }));
   }

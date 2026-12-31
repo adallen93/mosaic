@@ -3,13 +3,13 @@ import type { Goal } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import type { PlanOption } from '../../lib/planning';
 import { openGoalsBefore, previousPeriod } from '../../lib/planning';
-import { addGoal, bringAlong, parkTask, putBack, reorderTasks, reparkTask, setReflection } from '../../lib/actions';
-import { dueInPeriod } from '../../lib/due';
+import { addGoal, bringAlong, editGoal, parkTask, putBack, reorderTasks, reparkTask, setReflection, startLongTerm } from '../../lib/actions';
+import { dueInPeriod, longTermDue } from '../../lib/due';
 import { areaBalance, areaOf, goalsFor, parkedTasks, resolveAreaId } from '../../lib/selectors';
-import { daysOfPeriod, formatMonthYear, formatPeriod, formatWeek, monthName, monthsOfPeriod, periodOf, weekEnd } from '../../lib/dateUtils';
-import { areaDetail } from '../../lib/choices';
+import { LONG_TERM, daysOfPeriod, formatMonthYear, formatPeriod, formatWeek, monthName, monthsOfPeriod, periodOf, weekEnd } from '../../lib/dateUtils';
+import { areaDetail, aroundDetail, formatAround } from '../../lib/choices';
 import { Dot } from '../shared/Controls';
-import { ChoiceMenu } from '../shared/Menu';
+import { Caret, ChoiceMenu, ChoicePage, Menu } from '../shared/Menu';
 import { GoalForm } from '../shared/GoalForm';
 import { Sortable } from '../shared/Sortable';
 import { DueList } from '../shared/DueList';
@@ -25,6 +25,7 @@ const PROMPTS: Record<PlanOption['kind'], { ask: string; hint: string }> = {
   week: { ask: 'What would make it a good week?', hint: 'Two to four, or fewer. Linking to a monthly goal is optional.' },
   month: { ask: 'What matters most?', hint: 'One or two is plenty. Each can be part of a quarterly or yearly goal.' },
   quarter: { ask: 'What would you love to have done by the end of it?', hint: 'One or two is plenty. Each can be part of a yearly goal.' },
+  year: { ask: 'What would make it a good year?', hint: 'A few is plenty. Each can be part of a long-term goal.' },
 };
 
 export function PlanFlow({ option, onClose }: { option: PlanOption; onClose: () => void }) {
@@ -59,7 +60,7 @@ export function PlanFlow({ option, onClose }: { option: PlanOption; onClose: () 
       {step === 'glance' && (
         kind === 'week' ? <WeekGlance week={before} current={current} />
         : kind === 'month' ? <MonthGlance month={before} current={current} />
-        : <QuarterGlance quarter={before} current={current} />
+        : <LongGlance period={before} current={current} />
       )}
       {step === 'goals' && <GoalStep option={option} current={current} />}
       {step === 'parking' && <ParkingStep week={period} current={current} />}
@@ -108,14 +109,15 @@ function MonthGlance({ month, current }: { month: string; current: boolean }) {
   );
 }
 
-function QuarterGlance({ quarter, current }: { quarter: string; current: boolean }) {
+/** A quarter or a year. */
+function LongGlance({ period, current }: { period: string; current: boolean }) {
   const { store } = useMosaic();
   return (
     <>
-      <p className="text-sm text-stone-400">{formatPeriod(quarter)}{current ? ' so far' : ''}, in color. Skip ahead whenever you like.</p>
-      <ColorCalendar months={monthsOfPeriod(quarter)} />
-      <AreaBalance {...daysOfPeriod(quarter)} label={formatPeriod(quarter)} />
-      <GoalList goals={goalsFor(store, quarter).filter(g => g.status !== 'retired')} />
+      <p className="text-sm text-stone-400">{formatPeriod(period)}{current ? ' so far' : ''}, in color. Skip ahead whenever you like.</p>
+      <ColorCalendar months={monthsOfPeriod(period)} />
+      <AreaBalance {...daysOfPeriod(period)} label={formatPeriod(period)} />
+      <GoalList goals={goalsFor(store, period).filter(g => g.status !== 'retired')} />
     </>
   );
 }
@@ -126,20 +128,72 @@ function GoalStep({ option, current }: { option: PlanOption; current: boolean })
   const goals = goalsFor(store, period).filter(g => g.status !== 'retired');
   return (
     <>
+      {kind === 'year' && <LongTermDue year={period} />}
       <div className="card space-y-4">
         <div>
           <p className="text-sm font-medium text-stone-200">{PROMPTS[kind].ask}</p>
           <p className="text-xs text-stone-400 mt-0.5">{PROMPTS[kind].hint}</p>
         </div>
         <GoalList goals={goals} />
-        {kind !== 'week' && goals.length >= 3 && (
+        {(kind === 'month' || kind === 'quarter') && goals.length >= 3 && (
           <p className="text-xs text-stone-400">That's {goals.length} for the {kind}. Fewer often feels lighter, but it's up to you.</p>
         )}
         <GoalForm period={period} placeholder={`A goal for the ${kind}`} />
       </div>
+      {kind === 'year' && <LongTermGoals />}
       <DueGoals option={option} />
       <OpenGoals option={option} heading={`Still open from ${current ? 'this' : 'last'} ${kind}`} />
     </>
+  );
+}
+
+/** Long-term goals whose rough year has come: take one on, or give it more time. */
+function LongTermDue({ year }: { year: string }) {
+  const { store, today, update } = useMosaic();
+  const due = longTermDue(store, year);
+  if (due.length === 0) return null;
+  const heading = `Around ${year}`;
+  const later = (goal: Goal) => {
+    const detail = aroundDetail(today, goal.around, around => update(s => editGoal(s, goal.id, { around })));
+    return { ...detail, choices: detail.choices.filter(c => Number(c.key) > Number(year)) };
+  };
+  return (
+    <section className="card" aria-label={heading}>
+      <p className="text-sm font-medium text-stone-200">{heading}</p>
+      <p className="text-xs text-stone-400 mt-0.5 mb-1">Is this the year?</p>
+      <ul className="divide-y divide-stone-800">
+        {due.map(g => (
+          <li key={g.id} className="py-3 last:pb-0">
+            <div className="flex items-start gap-2.5">
+              <Dot color={areaOf(store, g).color} className="w-2.5 h-2.5 mt-[5px]" />
+              <span className="flex-1 min-w-0 text-sm text-stone-200 break-words">{g.title}</span>
+              {g.around !== year && <span className="text-xs text-stone-400 mt-0.5 whitespace-nowrap">{formatAround(g)}</span>}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 mt-2.5">
+              <button type="button" className="pill !text-stone-100" onClick={() => update(s => startLongTerm(s, g.id, year))}>Make it a {year} goal</button>
+              <Menu label={`Not yet: choose a later year for ${g.title}`} button={<>Not yet<Caret /></>}>
+                {close => <ChoicePage detail={later(g)} close={close} />}
+              </Menu>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Kept beside the year's goals, since those are what can be part of them. */
+function LongTermGoals() {
+  const { store } = useMosaic();
+  return (
+    <section className="card space-y-4" aria-label="Long-term goals">
+      <div>
+        <p className="text-sm font-medium text-stone-200">Long-term goals</p>
+        <p className="text-xs text-stone-400 mt-0.5">Anything more than a year away. A rough year is enough.</p>
+      </div>
+      <GoalList goals={goalsFor(store, LONG_TERM)} />
+      <GoalForm period={LONG_TERM} placeholder="A long-term goal" />
+    </section>
   );
 }
 

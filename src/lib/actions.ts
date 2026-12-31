@@ -163,7 +163,7 @@ export type CountFields = Pick<Goal, 'unit' | 'target' | 'separate'>;
 
 export function addGoal(
   store: MosaicStore,
-  draft: { level: GoalLevel; period: string; title: string; areaId: string; parentId?: string; doBy?: string } & CountFields,
+  draft: { level: GoalLevel; period: string; title: string; areaId: string; parentId?: string; doBy?: string; around?: string } & CountFields,
 ): void {
   const goal: Goal = {
     id: newId(), level: draft.level, period: draft.period, title: draft.title.trim(),
@@ -171,6 +171,7 @@ export function addGoal(
   };
   if (draft.parentId) goal.parentId = draft.parentId;
   if (draft.doBy) goal.doBy = draft.doBy;
+  if (draft.around) goal.around = draft.around;
   if (draft.unit) goal.unit = draft.unit;
   if (draft.target) goal.target = draft.target;
   if (draft.separate) goal.separate = true;
@@ -181,7 +182,7 @@ export function addGoal(
 export function editGoal(
   store: MosaicStore,
   id: string,
-  fields: Partial<Pick<Goal, 'title' | 'areaId' | 'parentId' | 'status' | 'doBy' | keyof CountFields>>,
+  fields: Partial<Pick<Goal, 'title' | 'areaId' | 'parentId' | 'status' | 'doBy' | 'around' | keyof CountFields>>,
 ): void {
   const goal = store.goals.find(g => g.id === id);
   if (!goal) return;
@@ -190,7 +191,24 @@ export function editGoal(
   const moves = 'parentId' in link && link.parentId !== goal.parentId;
   const alone = moves && !('unit' in fields) ? unitAlone(store, goal) : {};
   if (fields.unit && goal.unit) renameUnit(store, goal, goal.unit, fields.unit);
-  patch(goal, { ...rest, ...link, ...alone });
+  patch(goal, { ...rest, ...link, ...alone, ...(moves && { finishes: undefined }) });
+  if (fields.status) passOnFinish(store, goal);
+}
+
+/** Marks a long-term goal done along with the yearly goal that finishes it, or open again if that is undone. */
+function passOnFinish(store: MosaicStore, goal: Goal): void {
+  const long = goal.finishes ? store.goals.find(g => g.id === goal.parentId) : undefined;
+  if (!long) return;
+  if (goal.status === 'done' && long.status === 'active') patch(long, { status: 'done' });
+  else if (goal.status === 'active' && long.status === 'done') patch(long, { status: 'active' });
+}
+
+/** Makes a yearly goal out of a long-term one whose time has come. The long-term one stays, with everything linked to it. */
+export function startLongTerm(store: MosaicStore, id: string, year: string): void {
+  const long = store.goals.find(g => g.id === id);
+  if (!long) return;
+  addGoal(store, { level: 'year', period: year, title: long.title, areaId: resolveAreaId(store, long), parentId: id });
+  store.goals[store.goals.length - 1].finishes = true;
 }
 
 /** Goals that share a unit but have it written down themselves follow along when it is renamed. */
@@ -223,6 +241,7 @@ function removeGoals(store: MosaicStore, gone: (g: Goal) => boolean): void {
   orphans.forEach((x, i) => {
     Object.assign(x, units[i], { areaId: areas[i] });
     delete x.parentId;
+    if ('finishes' in x) delete x.finishes;
   });
   store.goals = store.goals.filter(g => !ids.has(g.id));
 }

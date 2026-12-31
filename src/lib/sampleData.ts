@@ -1,7 +1,7 @@
 import type { Goal, MosaicStore, Task } from '../types';
 import { defaultAreas } from '../constants';
 import { doByOptions } from './doBy';
-import { addDays, addMonths, dayOfWeek, monthOf, monthsOfPeriod, quarterOf, weekStart } from './dateUtils';
+import { LONG_TERM, addDays, addMonths, dayOfWeek, monthOf, monthsOfPeriod, quarterOf, weekStart } from './dateUtils';
 
 const WEEKS_BACK = 6;
 
@@ -87,7 +87,7 @@ export function createSampleStore(today: string): MosaicStore {
   const goals: Goal[] = [];
   const tasks: Task[] = [];
 
-  const goal = (fields: Pick<Goal, 'level' | 'period' | 'title' | 'areaId' | 'status'> & { parentId?: string }, created: string) => {
+  const goal = (fields: Pick<Goal, 'level' | 'period' | 'title' | 'areaId' | 'status'> & { parentId?: string; around?: string }, created: string) => {
     const g: Goal = { id: `sample-g${goals.length + 1}`, ...fields, createdAt: `${created}T08:00:00.000Z`, sample: true };
     if (!g.parentId) delete g.parentId;
     // The reading goal counts books. What's linked beneath it is about other things, except "Finish two books".
@@ -107,12 +107,16 @@ export function createSampleStore(today: string): MosaicStore {
     tasks.push({ id: `sample-t${tasks.length + 1}`, title, areaId, ...fields, createdAt: `${created}T09:${minute}:00.000Z`, sample: true });
   };
 
+  // Two for the years ahead. The running goals are part of the first; nothing is planned for the second yet.
+  const ultra = goal({ level: 'long', period: LONG_TERM, title: 'Run an ultramarathon', areaId: 'personal', status: 'active', around: String(Number(today.slice(0, 4)) + 3) }, firstWeek);
+  goal({ level: 'long', period: LONG_TERM, title: 'Speak Spanish comfortably', areaId: 'learning', status: 'active' }, firstWeek);
+
   // Yearly goals for every year the history touches, one of them retired.
   const months: string[] = [];
   for (let m = monthOf(firstWeek); m <= monthOf(today); m = addMonths(m, 1)) months.push(m);
   for (const year of new Set(months.map(m => m.slice(0, 4)))) {
     for (const area of AREAS) {
-      goal({ level: 'year', period: year, title: YEAR_GOALS[area], areaId: area, status: 'active' }, `${year}-01-01`);
+      goal({ level: 'year', period: year, title: YEAR_GOALS[area], areaId: area, status: 'active', parentId: area === 'personal' ? ultra.id : undefined }, `${year}-01-01`);
     }
     goal({ level: 'year', period: year, title: 'Learn woodworking', areaId: 'learning', status: 'retired' }, `${year}-01-01`);
   }

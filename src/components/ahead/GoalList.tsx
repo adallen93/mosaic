@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Goal } from '../../types';
 import { useMosaic } from '../../hooks/useMosaicStore';
 import { reorderGoals } from '../../lib/actions';
+import { formatAround } from '../../lib/choices';
 import { formatDoBy } from '../../lib/doBy';
 import { areaOf } from '../../lib/selectors';
 import { AddCountButton } from '../shared/Counting';
@@ -24,9 +25,11 @@ export function GoalList({ goals }: { goals: Goal[] }) {
         <div className="flex-1 min-w-0">
           <button type="button" onClick={() => setEditing(g.id)} className="row-main block w-full">
             <span className="block text-sm font-medium text-stone-200 break-words">{g.title}</span>
+            {g.status === 'active' && g.level === 'long' && <span className="block text-xs text-stone-400">{formatAround(g)}</span>}
             {g.status === 'active' && g.doBy && <span className="block text-xs text-stone-400">{formatDoBy(g)}</span>}
           </button>
-          {g.status !== 'retired' && <ProgressBar goal={g} />}
+          {/* This year's goals finishing doesn't mean a long-term one is close. */}
+          {g.status !== 'retired' && g.level !== 'long' && <ProgressBar goal={g} />}
         </div>
         {g.status !== 'active' && <span className="text-xs text-stone-400 mt-0.5">{g.status === 'done' ? 'Done' : 'Retired'}</span>}
       </div>

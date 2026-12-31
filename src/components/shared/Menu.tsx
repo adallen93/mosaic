@@ -263,11 +263,11 @@ export function ChoiceMenu({ detail, className = 'pill', placeholder }: { detail
 }
 
 /** One line of an editor: a name, and its current choice as a menu. */
-export function ChoiceField({ detail }: { detail: Detail }) {
+export function ChoiceField({ detail, placeholder = 'None' }: { detail: Detail; placeholder?: string }) {
   return (
     <div className="flex items-center justify-between gap-3 py-1.5">
       <span className="text-sm text-stone-400 whitespace-nowrap">{detail.label}</span>
-      <ChoiceMenu detail={detail} placeholder="None" />
+      <ChoiceMenu detail={detail} placeholder={placeholder} />
     </div>
   );
 }

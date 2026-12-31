@@ -6,7 +6,7 @@ import { goalAreaId, parentOptions, resolveAreaId } from '../../lib/selectors';
 import { countLabel, unitOf } from '../../lib/counts';
 import { formatPeriod } from '../../lib/dateUtils';
 import { Modal } from './Modal';
-import { areaDetail, doByDetail, goalDetail, type Detail } from '../../lib/choices';
+import { areaDetail, aroundDetail, doByDetail, goalDetail, type Detail } from '../../lib/choices';
 import { CountLog, CountPage } from './Counting';
 import { ConfirmButton } from './Controls';
 import { ChoiceField, Dots, Menu, MenuPage, MenuRow } from './Menu';
@@ -19,8 +19,10 @@ export function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void 
   const [parentId, setParentId] = useState(goal.parentId);
 
   const [doBy, setDoBy] = useState(goal.doBy);
+  const [around, setAround] = useState(goal.around);
   const [count, setCount] = useState<CountFields>({ unit: goal.unit, target: goal.target, separate: goal.separate });
 
+  const long = goal.level === 'long';
   const linkedTo = store.goals.find(g => g.id === goal.parentId);
   const options = parentOptions(store, goal.period);
   // Longest period last, so an older or retired link still sits with its own kind.
@@ -59,6 +61,7 @@ export function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void 
     if (parentId !== goal.parentId) fields.parentId = parentId;
     if (areaId !== startArea) fields.areaId = areaId;
     if (doBy !== goal.doBy) fields.doBy = doBy;
+    if (around !== goal.around) fields.around = around;
     if (count.unit !== goal.unit) fields.unit = count.unit;
     if (count.target !== goal.target) fields.target = count.target;
     if (count.separate !== goal.separate) fields.separate = count.separate;
@@ -74,8 +77,12 @@ export function GoalEditor({ goal, onClose }: { goal: Goal; onClose: () => void 
         <div className="divide-y divide-stone-800">
           <ChoiceField detail={areaDetail(store, areaId, pickArea)} />
           {parents.length > 0 && <ChoiceField detail={goalDetail(store, 'Part of', parents, parentId, pickParent, true)} />}
-          <ChoiceField detail={doByDetail(goal.period, today, doBy, setDoBy)} />
-          <ChoiceField detail={track} />
+          {long ? <ChoiceField detail={aroundDetail(today, around, setAround)} placeholder="Someday" /> : (
+            <>
+              <ChoiceField detail={doByDetail(goal.period, today, doBy, setDoBy)} />
+              <ChoiceField detail={track} />
+            </>
+          )}
         </div>
         <CountLog goal={goal} />
         {linkedTo && (parentId !== linkedTo.id || goalAreaId(store, linkedTo.id)) && (

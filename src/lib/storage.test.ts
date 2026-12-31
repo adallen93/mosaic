@@ -88,7 +88,7 @@ describe('sample data', () => {
       const linked = [...s.goals, ...s.tasks].filter(x => x.parentId);
       expect(linked.every(x => known.has(x.parentId!))).toBe(true);
       expect(s.tasks.every(t => !t.doneDate || t.doneDate <= today)).toBe(true);
-      expect(new Set(s.goals.map(g => g.level)).size).toBe(4);
+      expect(new Set(s.goals.map(g => g.level)).size).toBe(5);
       for (const stage of ['today', 'around', 'parked', 'waiting', 'faded'] as const) {
         expect(sel.tasksInStage(s, stage, today).length).toBeGreaterThan(0);
       }
