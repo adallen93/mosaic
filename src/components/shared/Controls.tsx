@@ -55,11 +55,13 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
   );
 }
 
-export function Stepper({ label, onPrev, onNext, nextDisabled }: {
+export function Stepper({ label, onPrev, onNext, nextDisabled = false, children }: {
   label: string;
   onPrev: () => void;
   onNext: () => void;
-  nextDisabled: boolean;
+  nextDisabled?: boolean;
+  /** Shown between the arrows in place of the label. */
+  children?: React.ReactNode;
 }) {
   const button = 'p-2 rounded-lg hover:bg-stone-800 text-stone-400 hover:text-stone-200 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default';
   return (
@@ -69,7 +71,7 @@ export function Stepper({ label, onPrev, onNext, nextDisabled }: {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
         </svg>
       </button>
-      <span className="text-sm font-medium text-stone-200 min-w-[72px] text-center">{label}</span>
+      {children ?? <span className="text-sm font-medium text-stone-200 min-w-[72px] text-center">{label}</span>}
       <button type="button" onClick={onNext} disabled={nextDisabled} className={button} aria-label={`After ${label}`}>
         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />

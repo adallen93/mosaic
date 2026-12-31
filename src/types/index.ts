@@ -5,7 +5,8 @@ export interface Area {
   archived?: boolean;
 }
 
-export type GoalLevel = 'year' | 'quarter' | 'month' | 'week';
+/** 'long' is anything beyond a year. */
+export type GoalLevel = 'long' | 'year' | 'quarter' | 'month' | 'week';
 export type GoalStatus = 'active' | 'done' | 'retired';
 
 /** Something added to a goal that tracks a number. */
@@ -19,16 +20,20 @@ export interface CountEntry {
 export interface Goal {
   id: string;
   level: GoalLevel;
-  /** '2026' | '2026-Q4' | '2026-12' | the week's Sunday, '2026-12-27' */
+  /** 'long-term' | '2026' | '2026-Q4' | '2026-12' | the week's Sunday, '2026-12-27' */
   period: string;
   title: string;
   /** '' when untagged. A tagged parent's area is used instead. */
   areaId: string;
-  /** week -> month goal, month -> quarter or year goal, quarter -> year goal. A suggestion that is due can skip levels. */
+  /** week -> month goal, month -> quarter or year goal, quarter -> year goal, year -> long-term goal. A suggestion that is due can skip levels. */
   parentId?: string;
   status: GoalStatus;
   /** Optional last day to do it by: the end of a quarter, month, week or day inside `period`. */
   doBy?: string;
+  /** For a long-term goal, the rough year it might happen, '2029'. Without one, it's for someday. */
+  around?: string;
+  /** For a yearly goal made from a long-term one: finishing it finishes the goal it is linked to. */
+  finishes?: boolean;
   /** What it counts, like 'books'. Without one, it counts what its parent does. */
   unit?: string;
   /** How many. Optional even when counting. */

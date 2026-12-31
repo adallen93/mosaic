@@ -1,8 +1,8 @@
 import type { Goal, MosaicStore } from '../types';
-import { addDays, addMonths, dayOfWeek, isMonthEnd, monthOf, monthsOfPeriod, quarterOf, shiftPeriod, weekStart } from './dateUtils';
+import { addDays, addMonths, dayOfWeek, formatPeriod, isMonthEnd, levelOf, monthOf, monthsOfPeriod, quarterOf, shiftPeriod, weekStart } from './dateUtils';
 
 export interface PlanOption {
-  kind: 'week' | 'month' | 'quarter';
+  kind: 'week' | 'month' | 'quarter' | 'year';
   period: string;
   label: string;
 }
@@ -18,9 +18,13 @@ export function isWeekPlanned(store: MosaicStore, week: string): boolean {
   return store.goals.some(g => g.period === week) || store.tasks.some(t => t.parkedWeek === week);
 }
 
-/** For months and quarters, which have no parking lot. */
+/** For anything but a week, which also has a parking lot. */
 export function isPlanned(store: MosaicStore, period: string): boolean {
   return store.goals.some(g => g.period === period);
+}
+
+export function hasPlan(store: MosaicStore, period: string): boolean {
+  return levelOf(period) === 'week' ? isWeekPlanned(store, period) : isPlanned(store, period);
 }
 
 const SATURDAY = 6;
@@ -72,6 +76,15 @@ export function planSuggestions(store: MosaicStore, today: string): PlanSuggesti
     : null;
 
   return { main, list: [thisWeek, nextWeek, thisMonth, nextMonth, thisQuarter, nextQuarter].filter(o => o !== main) };
+}
+
+/** Planning any one period, in the same words as the suggestions where there are some. */
+export function planFor(store: MosaicStore, period: string, today: string): PlanOption | null {
+  const kind = levelOf(period);
+  if (kind === 'long') return null;
+  const { main, list } = planSuggestions(store, today);
+  return [...(main ? [main] : []), ...list].find(o => o.period === period)
+    ?? { kind, period, label: `${hasPlan(store, period) ? 'Adjust the plan for' : 'Plan'} ${formatPeriod(period)}` };
 }
 
 /** The month to offer in the gray banner, or null. */

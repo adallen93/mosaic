@@ -1,7 +1,7 @@
 import type { Area, Goal, GoalLevel, MosaicStore, Task } from '../types';
 import { countOf } from './counts';
 import { UNTAGGED } from '../constants';
-import { daysBetween, addDays, levelOf, monthsOfPeriod, weekStart } from './dateUtils';
+import { LONG_TERM, daysBetween, addDays, levelOf, monthsOfPeriod, weekStart } from './dateUtils';
 
 export const ROLL_DAYS = 7;
 
@@ -85,15 +85,25 @@ export function goalsFor(store: MosaicStore, period: string): Goal[] {
   return store.goals.filter(g => g.period === period);
 }
 
+/** A year's goals, apart from those that are part of a long-term goal. */
+export function goalsForYear(store: MosaicStore, year: string, today: string): { own: Goal[]; long: { goal: Goal; goals: Goal[] }[] } {
+  const goals = goalsFor(store, year);
+  const long = goalsFor(store, LONG_TERM)
+    .map(goal => ({ goal, goals: goals.filter(g => g.parentId === goal.id) }))
+    // One with nothing for the year still shows, unless it is finished, set aside, or the year is over.
+    .filter(l => l.goals.length > 0 || (l.goal.status === 'active' && year >= today.slice(0, 4)));
+  return { own: goals.filter(g => !long.some(l => l.goals.includes(g))), long };
+}
+
 /** The levels offered when linking a goal upward, nearest first. */
-const PARENT_LEVELS: Record<GoalLevel, GoalLevel[]> = { week: ['month'], month: ['quarter', 'year'], quarter: ['year'], year: [] };
+const PARENT_LEVELS: Record<GoalLevel, GoalLevel[]> = { week: ['month'], month: ['quarter', 'year'], quarter: ['year'], year: ['long'], long: [] };
 
-const LEVELS: GoalLevel[] = ['week', 'month', 'quarter', 'year'];
+const LEVELS: GoalLevel[] = ['week', 'month', 'quarter', 'year', 'long'];
 
-/** Whether a goal for `parentPeriod` can hold one for `childPeriod`: a longer period that overlaps it. */
+/** Whether a goal for `parentPeriod` can hold one for `childPeriod`: a longer period that overlaps it. Long-term overlaps everything. */
 export function periodCovers(parentPeriod: string, childPeriod: string): boolean {
   return LEVELS.indexOf(levelOf(parentPeriod)) > LEVELS.indexOf(levelOf(childPeriod))
-    && monthsOfPeriod(childPeriod).some(m => monthsOfPeriod(parentPeriod).includes(m));
+    && (levelOf(parentPeriod) === 'long' || monthsOfPeriod(childPeriod).some(m => monthsOfPeriod(parentPeriod).includes(m)));
 }
 
 /** Goals that a goal for `period` can link to, nearest level first. */

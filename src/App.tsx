@@ -36,7 +36,8 @@ function App() {
   }, []);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
-  const banner = flow ? null : bannerMonth(store, today);
+  // Ahead has its own line for this.
+  const banner = flow || activeTab === 'ahead' ? null : bannerMonth(store, today);
 
   return (
     <MosaicContext value={mosaic}>

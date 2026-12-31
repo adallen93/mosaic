@@ -81,7 +81,11 @@ export function quarterOf(s: string): string {
 
 // ---- Periods: the year, quarter, month or week a goal is for ----
 
+/** The one period every long-term goal shares. */
+export const LONG_TERM = 'long-term';
+
 export function levelOf(period: string): GoalLevel {
+  if (period === LONG_TERM) return 'long';
   if (period.length === 4) return 'year';
   if (period.length === 10) return 'week';
   return period[5] === 'Q' ? 'quarter' : 'month';
@@ -89,6 +93,7 @@ export function levelOf(period: string): GoalLevel {
 
 /** The period of this level that a day is in. */
 export function periodOf(level: GoalLevel, day: string): string {
+  if (level === 'long') return LONG_TERM;
   if (level === 'year') return day.slice(0, 4);
   if (level === 'quarter') return quarterOf(day);
   return level === 'month' ? monthOf(day) : weekStart(day);
@@ -97,6 +102,7 @@ export function periodOf(level: GoalLevel, day: string): string {
 /** The period `n` steps later, or earlier when negative. */
 export function shiftPeriod(period: string, n: number): string {
   switch (levelOf(period)) {
+    case 'long': return period;
     case 'year': return String(Number(period) + n);
     case 'quarter': return quarterOf(addMonths(monthsOfPeriod(period)[0], n * 3));
     case 'month': return addMonths(period, n);
@@ -104,9 +110,10 @@ export function shiftPeriod(period: string, n: number): string {
   }
 }
 
-/** Every month a period touches. */
+/** Every month a period touches. Long-term has none of its own. */
 export function monthsOfPeriod(period: string): string[] {
   switch (levelOf(period)) {
+    case 'long': return [];
     case 'year': return yearMonths(period);
     case 'quarter': return quarterMonths(`${period.slice(0, 4)}-${String(Number(period[6]) * 3).padStart(2, '0')}`);
     case 'month': return [period];
@@ -162,6 +169,7 @@ export function formatWeek(week: string): string {
 
 export function formatPeriod(period: string): string {
   switch (levelOf(period)) {
+    case 'long': return 'Long-term';
     case 'year': return period;
     case 'quarter': return `${period.slice(5)} ${period.slice(0, 4)}`;
     case 'month': return formatMonthYear(period);
